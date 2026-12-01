@@ -47,8 +47,11 @@ async def _http_error(request: Request, exc: HTTPException) -> JSONResponse:
     message = exc.detail if isinstance(exc.detail, str) else "The request could not be completed."
     response = _json(
         exc.status_code,
-        error_payload(code=_HTTP_CODES.get(exc.status_code, "http_error"), message=message,
-                      retryable=exc.status_code in (429, 503)),
+        error_payload(
+            code=_HTTP_CODES.get(exc.status_code, "http_error"),
+            message=message,
+            retryable=exc.status_code in (429, 503),
+        ),
     )
     for header, value in (exc.headers or {}).items():  # keep WWW-Authenticate challenges
         response.headers[header] = value

@@ -59,7 +59,9 @@ class ItemChanges(BaseModel):
 
 
 def _view(r: ItemRecord) -> ItemView:
-    return ItemView(id=r.item_id, name=r.name, description=r.description, created_at=r.created_at, updated_at=r.updated_at)
+    return ItemView(
+        id=r.item_id, name=r.name, description=r.description, created_at=r.created_at, updated_at=r.updated_at
+    )
 
 
 @router.post("", status_code=201, response_model=ItemView)
@@ -75,7 +77,9 @@ def list_items(user: User = Depends(current_user), service: ItemService = Depend
 
 
 @router.get("/{item_id}", response_model=ItemView)
-def get_item(item_id: str, user: User = Depends(current_user), service: ItemService = Depends(item_service)) -> ItemView:
+def get_item(
+    item_id: str, user: User = Depends(current_user), service: ItemService = Depends(item_service)
+) -> ItemView:
     return _view(service.get(user.id, item_id))
 
 

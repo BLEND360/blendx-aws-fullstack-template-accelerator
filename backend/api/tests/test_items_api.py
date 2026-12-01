@@ -70,7 +70,9 @@ def test_a_null_name_is_rejected(client):
     assert response.status_code == 422 and response.json()["error"]["code"] == "validation_error"
 
 
-@pytest.mark.parametrize("body", [{}, {"name": ""}, {"name": "   "}, {"name": "x" * 121}, {"name": "ok", "description": "d" * 2001}])
+@pytest.mark.parametrize(
+    "body", [{}, {"name": ""}, {"name": "   "}, {"name": "x" * 121}, {"name": "ok", "description": "d" * 2001}]
+)
 def test_invalid_input_is_a_422(client, body):
     assert client.post(PATH, json=body).status_code == 422
 

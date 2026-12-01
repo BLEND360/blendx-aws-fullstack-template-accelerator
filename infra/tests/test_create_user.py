@@ -49,12 +49,14 @@ def run(monkeypatch, *args, idp=None, outputs=None):
         def client(self, name):
             return {
                 "sts": type("Sts", (), {"get_caller_identity": lambda self: {"Account": c.aws_account}})(),
-                "cloudformation": type("Cfn", (), {"describe_stacks": lambda self, StackName: {"Stacks": [{"Outputs": outputs}]}})(),
+                "cloudformation": type(
+                    "Cfn", (), {"describe_stacks": lambda self, StackName: {"Stacks": [{"Outputs": outputs}]}}
+                )(),
                 "cognito-idp": idp,
             }[name]
 
     monkeypatch.setattr(create_user.boto3, "Session", lambda **_: Session())
-    monkeypatch.setattr(sys, "argv", ["create_user.py", EMAIL, *args])
+    monkeypatch.setattr(sys, "argv", ["create_user.py", EMAIL, "--env", "staging", *args])
     return create_user.main(), idp
 
 
@@ -62,7 +64,12 @@ def test_a_new_user_without_a_password_gets_a_generated_one_that_is_printed(monk
     code, idp = run(monkeypatch)
     out = capsys.readouterr().out
     password = dict(idp.calls)["password"]
-    assert code == 0 and ("create", EMAIL) in idp.calls and ("group", "admin") in idp.calls and f"Password: {password}" in out
+    assert (
+        code == 0
+        and ("create", EMAIL) in idp.calls
+        and ("group", "admin") in idp.calls
+        and f"Password: {password}" in out
+    )
 
 
 def test_an_existing_user_is_not_given_a_new_password_unless_one_is_supplied(monkeypatch, capsys):

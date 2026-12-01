@@ -59,21 +59,20 @@ def test_one_role_per_spec(template):
     template.resource_count_is("AWS::IAM::Role", len(role_specs(C)))
 
 
-def test_deploy_role_trusts_only_main_on_the_deployment_environments(template):
+def test_deploy_role_trusts_only_its_own_github_environment_and_branch(template):
     statements = role(template, C.deploy_role)["AssumeRolePolicyDocument"]["Statement"]
     host = "token.actions.githubusercontent.com"
-    assert len(statements) == len(C.environments)
-    for statement, environment in zip(statements, C.environments, strict=True):
-        assert statement["Action"] == "sts:AssumeRoleWithWebIdentity"
-        assert statement["Principal"]["Federated"] == f"arn:aws:iam::{ACCOUNT}:oidc-provider/{host}"
-        assert statement["Condition"] == {
-            "StringEquals": {
-                f"{host}:aud": "sts.amazonaws.com",
-                f"{host}:repository": f"{C.github_org}/{C.github_repo}",
-                f"{host}:ref": "refs/heads/main",
-            },
-            "StringLike": {f"{host}:sub": f"repo:{C.github_org}*/{C.github_repo}*:environment:{environment}"},
-        }
+    (statement,) = statements  # one environment per roles stack: no trust for the other one
+    assert statement["Action"] == "sts:AssumeRoleWithWebIdentity"
+    assert statement["Principal"]["Federated"] == f"arn:aws:iam::{ACCOUNT}:oidc-provider/{host}"
+    assert statement["Condition"] == {
+        "StringEquals": {
+            f"{host}:aud": "sts.amazonaws.com",
+            f"{host}:repository": f"{C.github_org}/{C.github_repo}",
+            f"{host}:ref": f"refs/heads/{C.branch}",
+        },
+        "StringLike": {f"{host}:sub": f"repo:{C.github_org}*/{C.github_repo}*:environment:{C.env}"},
+    }
 
 
 def test_diff_role_is_pull_request_only_and_can_assume_only_the_cdk_lookup_role(template):
@@ -108,12 +107,16 @@ def test_diff_role_is_pull_request_only_and_can_assume_only_the_cdk_lookup_role(
         "AWS::IAM::Policy",
         {
             "PolicyDocument": {
-                "Statement": Match.array_with([
-                    Match.object_like({
-                        "Action": "sts:AssumeRole",
-                        "Resource": f"arn:aws:iam::{ACCOUNT}:role/cdk-{CDK_QUALIFIER}-lookup-role-{ACCOUNT}-{C.aws_region}",
-                    })
-                ])
+                "Statement": Match.array_with(
+                    [
+                        Match.object_like(
+                            {
+                                "Action": "sts:AssumeRole",
+                                "Resource": f"arn:aws:iam::{ACCOUNT}:role/cdk-{CDK_QUALIFIER}-lookup-role-{ACCOUNT}-{C.aws_region}",
+                            }
+                        )
+                    ]
+                )
             }
         },
     )
@@ -131,6 +134,7 @@ def test_deploy_role_grants(template):
         "ecs:DescribeServices",
         "ecs:DescribeTaskDefinition",
         "ecr:DescribeRepositories",
+        "ecr:BatchGetImage",
         "bedrock-agentcore:GetHarness",
         "cognito-idp:DescribeUserPoolClient",
         "ecr:GetAuthorizationToken",
@@ -157,12 +161,16 @@ def test_deploy_role_grants(template):
         "AWS::IAM::Policy",
         {
             "PolicyDocument": {
-                "Statement": Match.array_with([
-                    Match.object_like({
-                        "Action": "sts:AssumeRole",
-                        "Resource": f"arn:aws:iam::{ACCOUNT}:role/cdk-{CDK_QUALIFIER}-*",
-                    })
-                ])
+                "Statement": Match.array_with(
+                    [
+                        Match.object_like(
+                            {
+                                "Action": "sts:AssumeRole",
+                                "Resource": f"arn:aws:iam::{ACCOUNT}:role/cdk-{CDK_QUALIFIER}-*",
+                            }
+                        )
+                    ]
+                )
             }
         },
     )
@@ -175,7 +183,13 @@ def test_deploy_role_grants(template):
         ("GithubDeployRole", "deploy_app", "network_check.check", "ec2:DescribeSubnets", "*"),
         ("GithubDeployRole", "deploy_app", "network_check.check", "ec2:DescribeInternetGateways", "*"),
         ("GithubDeployRole", "deploy_app", "network_check.check", "ec2:DescribeRouteTables", "*"),
-        ("GithubDeployRole", "deploy_app", "network_check.cloudfront_prefix_list", "ec2:DescribeManagedPrefixLists", "*"),
+        (
+            "GithubDeployRole",
+            "deploy_app",
+            "network_check.cloudfront_prefix_list",
+            "ec2:DescribeManagedPrefixLists",
+            "*",
+        ),
         (
             "GithubDeployRole",
             "deploy_app / diff / changed_paths / smoke_test",

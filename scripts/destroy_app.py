@@ -330,11 +330,12 @@ def print_plan(c: config.Config, steps: list[Step], everything: bool) -> None:
 @cli
 def main(argv: list[str] | None = None, *, cfg: config.Config | None = None, session=None, sleep: Callable[[float], None] = time.sleep) -> int:
     parser = argparse.ArgumentParser(description="Delete what the project deployed.")
+    parser.add_argument("--env", required=True, help="the environment to act on: staging or production")
     parser.add_argument("--confirm", metavar="PROJECT_NAME", help="delete for real; must be the project's name. Without it only the plan is shown")
     parser.add_argument("--everything", action="store_true", help="also delete the harness, tables, user pool and roles (not recoverable)")
     args = parser.parse_args(argv)
 
-    c = cfg if cfg is not None else load_config()
+    c = cfg if cfg is not None else load_config(args.env)
     session = session or boto3.Session(region_name=c.aws_region)
     check_account(c, session)
     if args.confirm is not None and args.confirm != c.name:

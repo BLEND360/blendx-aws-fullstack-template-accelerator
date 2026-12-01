@@ -21,8 +21,10 @@ npx --yes aws-cdk@2 synth                      # from this folder, needs credent
 
 The starter harness is a separate CloudFormation stack owned by the agentcore CLI
 (`scripts/deploy_harness.py`). GitHub Actions uses `ci.yml` for tests and a read-only CDK template diff, then
-`deploy.yml` for ordered deployments from `main`. The deploy role trusts only the Environments declared in
-`project.toml` and `refs/heads/main`; the PR role has read-only permissions and can assume only CDK's lookup role.
+`deploy.yml` for ordered deployments: `develop` to `staging`, `main` to `production`. Each environment's deploy role
+trusts only its own GitHub Environment and branch; the PR role has read-only permissions and can assume only CDK's
+lookup role. Every stack and resource name carries the environment (`<name>-staging-*`, `<name>-production-*`), so the
+two environments never share a resource.
 
 `network` and `app` exist only when the CDK app gets `-c env=<environment>`, together with what is known only at
 deploy time (harness and memory ARNs, Cognito ids, the CloudFront prefix list, the image tag); `scripts/deploy_app.py`
@@ -35,20 +37,22 @@ All run as `uv run --project infra python scripts/<name>.py`.
 
 | Script | What it does |
 |---|---|
-| `deploy.py --env dev` | The whole project, in order, idempotent; ends with the public URL |
+| `deploy.py --env staging` | The whole project, in order, idempotent; ends with the public URL |
 | `destroy_app.py [--confirm <name>] [--everything]` | The plan by default; with the project's name, deletes the app and its network (with `--everything`, also data, users, harness and roles) |
 | `find_network.py` | Read-only: which VPC in the account can host the app, and the `[network]` block for it |
 | `prepare_network.py [--create]` | Adds private subnets and a NAT to an existing VPC (plan by default); everything is tagged `Project=<name>` |
-| `deploy_app.py --env dev` | Network, API image, service, SPA and CloudFront; supports `--step image|stack|spa`, `--image-tag` and `--keep-image` |
-| `changed_paths.py --env dev` | Chooses image and SPA steps by comparing HEAD with the commit running in ECS |
-| `diff.py --env dev` | Runs `cdk diff --method=template` for infrastructure without creating change sets |
-| `smoke_test.py --env dev` | Checks `/api/health` through the app's public CloudFront URL; `--url` works without AWS |
-| `bootstrap.py`, `deploy_data.py`, `deploy_auth.py`, `deploy_harness.py`, `create_user.py` | The individual steps |
+| `deploy_app.py --env staging` | Network, API image, service, SPA and CloudFront; supports `--step image|stack|spa`, `--image-tag` and `--keep-image` |
+| `changed_paths.py --env staging` | Chooses image and SPA steps by comparing HEAD with the commit running in ECS |
+| `diff.py --env staging` | Runs `cdk diff --method=template` for infrastructure without creating change sets |
+| `smoke_test.py --env staging` | Checks `/api/health` through the app's public CloudFront URL; `--url` works without AWS |
+| `bootstrap.py`, `deploy_data.py`, `deploy_auth.py`, `deploy_harness.py`, `create_user.py` | The individual steps; all take `--env staging` or `--env production` |
 
-Before the first GitHub deployment, run `scripts/bootstrap.py` once from a machine with AWS credentials. Create
-the `dev` and `prod` GitHub Environments, then use the printed commands to set `AWS_DIFF_ROLE_ARN` and
-`AWS_REGION` at repository level and `AWS_DEPLOY_ROLE_ARN` plus `AWS_REGION` in each Environment. Restrict both
-Environments to `main` and require reviewers only for `prod`. No long-lived AWS keys are needed in GitHub.
+Before the first GitHub deployment, run `scripts/bootstrap.py --env staging` and `--env production` once each from a
+machine with AWS credentials. Create the `staging` and `production` GitHub Environments, then use the printed commands to
+set `AWS_DIFF_ROLE_ARN` and `AWS_REGION` at repository level and `AWS_DEPLOY_ROLE_ARN` plus `AWS_REGION` in each
+Environment. Restrict `staging` to `develop` and `production` to `main`; require reviewers only for `production`. No
+long-lived AWS keys are needed in GitHub. The root README's "Upgrading from dev and prod" section covers moving an
+existing deployment.
 
 ## Resources are data
 

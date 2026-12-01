@@ -9,10 +9,10 @@ from fastapi.testclient import TestClient
 from app.clients.session_tokens import SessionTokenCodec
 from app.core.errors import InvalidTokenError
 from app.core.exception_handlers import register_exception_handlers
+from app.core.models import Identity, SessionClaims
 from app.main import app
 from app.routers import dependencies as deps
 from app.services.auth import AuthService
-from app.core.models import Identity, SessionClaims
 
 SECRET = "s" * 32
 

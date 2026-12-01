@@ -90,10 +90,13 @@ test("another failure shows the error with its request id and a retry that works
 
 test("a failed load shows the error with retry", async () => {
   const failing = vi.fn<typeof fetch>().mockResolvedValue(
-    new Response(JSON.stringify({ error: { code: "data_throttled", message: "The data store is busy.", retryable: true } }), {
-      status: 503,
-      headers: { "Content-Type": "application/json" },
-    }),
+    new Response(
+      JSON.stringify({ error: { code: "data_throttled", message: "The data store is busy.", retryable: true } }),
+      {
+        status: 503,
+        headers: { "Content-Type": "application/json" },
+      },
+    ),
   );
   mount(failing);
   expect(await screen.findByText("The data store is busy.")).toBeInTheDocument();
@@ -149,10 +152,15 @@ test("a failed delete's error does not carry over to the next item", async () =>
   const failing = vi.fn<typeof fetch>((input, init) =>
     init?.method === "DELETE" && String(input).endsWith("item-1")
       ? Promise.resolve(
-          new Response(JSON.stringify({ error: { code: "data_unavailable", message: "Down.", retryable: true, requestId: "r-1" } }), {
-            status: 503,
-            headers: { "Content-Type": "application/json" },
-          }),
+          new Response(
+            JSON.stringify({
+              error: { code: "data_unavailable", message: "Down.", retryable: true, requestId: "r-1" },
+            }),
+            {
+              status: 503,
+              headers: { "Content-Type": "application/json" },
+            },
+          ),
         )
       : inner(input, init),
   );

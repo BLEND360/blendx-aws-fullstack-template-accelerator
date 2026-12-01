@@ -143,5 +143,7 @@ def get_history(
     session_id: str, user: User = Depends(current_user), service: HistoryService = Depends(history_service)
 ) -> HistoryView:
     return HistoryView(
-        messages=[MessageView(role=m.role, text=m.text, created_at=m.created_at) for m in service.get(user.id, session_id)]
+        messages=[
+            MessageView(role=m.role, text=m.text, created_at=m.created_at) for m in service.get(user.id, session_id)
+        ]
     )

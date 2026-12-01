@@ -18,25 +18,21 @@ CDK_QUALIFIER = "hnb659fds"
 _GEO_PREFIX = re.compile(r"^(us|eu|apac|jp|au|ca|global|us-gov)\.")
 
 
-def github_oidc_principal(
-    c: Config, subject_suffix: str, *, main_only: bool = False
-) -> iam.IPrincipal:
+def github_oidc_principal(c: Config, subject_suffix: str, *, branch: str | None = None) -> iam.IPrincipal:
     """Trust one GitHub event class and this repository, accounting for org-customized subjects."""
     equals = {
         f"{GITHUB_OIDC_HOST}:aud": "sts.amazonaws.com",
         f"{GITHUB_OIDC_HOST}:repository": f"{c.github_org}/{c.github_repo}",
     }
-    if main_only:
+    if branch:
         # Environment-based subjects omit the branch. AWS supports `ref` as a
-        # separate GitHub OIDC condition, so enforce main in the trust policy too.
-        equals[f"{GITHUB_OIDC_HOST}:ref"] = "refs/heads/main"
+        # separate GitHub OIDC condition, so enforce the branch in the trust policy too.
+        equals[f"{GITHUB_OIDC_HOST}:ref"] = f"refs/heads/{branch}"
     return iam.FederatedPrincipal(
         federated=f"arn:aws:iam::{c.aws_account}:oidc-provider/{GITHUB_OIDC_HOST}",
         conditions={
             "StringEquals": equals,
-            "StringLike": {
-                f"{GITHUB_OIDC_HOST}:sub": f"repo:{c.github_org}*/{c.github_repo}*:{subject_suffix}"
-            },
+            "StringLike": {f"{GITHUB_OIDC_HOST}:sub": f"repo:{c.github_org}*/{c.github_repo}*:{subject_suffix}"},
         },
         assume_role_action="sts:AssumeRoleWithWebIdentity",
     )
@@ -123,12 +119,8 @@ def deploy_role(c: Config) -> RoleSpec:
         id="GithubDeployRole",
         role_name=c.deploy_role,
         description="Assumed by GitHub Actions (OIDC) to deploy this project.",
-        assumed_by=iam.CompositePrincipal(
-            *(
-                github_oidc_principal(c, f"environment:{environment}", main_only=True)
-                for environment in c.environments
-            )
-        ),
+        # Only this environment's GitHub Environment, and only from its own branch.
+        assumed_by=github_oidc_principal(c, f"environment:{c.env}", branch=c.branch),
         statements=[
             # `cdk deploy` and `agentcore deploy` reach CloudFormation through
             # the bootstrap roles, so the deploy role itself never holds
@@ -144,7 +136,7 @@ def deploy_role(c: Config) -> RoleSpec:
                 sid="ReadStackOutputs",
                 actions=["cloudformation:DescribeStacks"],
                 resources=[
-                    f"arn:aws:cloudformation:{region}:{account}:stack/{c.name}-*/*",
+                    f"arn:aws:cloudformation:{region}:{account}:stack/{c.prefix}-*/*",
                     f"arn:aws:cloudformation:{region}:{account}:stack/{c.harness_stack}/*",
                 ],
             ),
@@ -172,6 +164,11 @@ def deploy_role(c: Config) -> RoleSpec:
             iam.PolicyStatement(
                 sid="ReadApiRepositoryForDeploy",
                 actions=["ecr:DescribeRepositories"],
+                resources=[f"arn:aws:ecr:{region}:{account}:repository/{c.ecr_repository}"],
+            ),
+            iam.PolicyStatement(
+                sid="ReadApiImageManifestForDeploy",
+                actions=["ecr:BatchGetImage"],
                 resources=[f"arn:aws:ecr:{region}:{account}:repository/{c.ecr_repository}"],
             ),
             iam.PolicyStatement(
@@ -240,7 +237,7 @@ def diff_role(c: Config) -> RoleSpec:
                 sid="ReadProjectStacks",
                 actions=["cloudformation:DescribeStacks"],
                 resources=[
-                    f"arn:aws:cloudformation:{region}:{account}:stack/{c.name}-*/*",
+                    f"arn:aws:cloudformation:{region}:{account}:stack/{c.prefix}-*/*",
                     f"arn:aws:cloudformation:{region}:{account}:stack/{c.harness_stack}/*",
                 ],
             ),
@@ -373,9 +370,7 @@ def execution_role(c: Config) -> RoleSpec:
         description="Used by ECS itself to pull the API image and write its logs.",
         assumed_by=ecs_tasks_principal(c),
         managed_policies=[
-            iam.ManagedPolicy.from_aws_managed_policy_name(
-                "service-role/AmazonECSTaskExecutionRolePolicy"
-            )
+            iam.ManagedPolicy.from_aws_managed_policy_name("service-role/AmazonECSTaskExecutionRolePolicy")
         ],
     )
 

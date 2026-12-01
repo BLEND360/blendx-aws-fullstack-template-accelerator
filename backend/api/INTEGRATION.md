@@ -141,6 +141,7 @@ until the API restarts.
 
 - `GET /api/v1/configuration` reports `replayMode: true`, and the web app shows a "Demo mode" notice.
 - `HARNESS_REPLAY_DELAY_SECONDS` (default `0.04`) is the pause between events, so the streaming is visible.
+- It needs `ENVIRONMENT=local`. Without it the API refuses to start, so a stray `HARNESS_REPLAY=true` cannot serve recordings anywhere else.
 - It is ignored in a deployed task (detected like the auth bypass), with a startup warning.
 - An empty `HARNESS_ARN` is fine in this mode.
 

@@ -29,7 +29,9 @@ class Stack:
     invoker: ReplayInvoker | None = None
 
     def as_user(self, user_id: str) -> None:
-        app.dependency_overrides[deps.current_user] = lambda: deps.User(user_id, f"{user_id}@example.test", user_id.title())
+        app.dependency_overrides[deps.current_user] = lambda: deps.User(
+            user_id, f"{user_id}@example.test", user_id.title()
+        )
 
 
 def install(invoker: ReplayInvoker | None = None, *, models=("model-a", "model-b"), harness_arn: str = ARN) -> Stack:

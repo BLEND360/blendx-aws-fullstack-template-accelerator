@@ -10,7 +10,7 @@ import asyncio
 import contextvars
 import json
 import threading
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncGenerator, Callable, Iterator
 from typing import Any, Protocol
 
 import boto3
@@ -56,9 +56,7 @@ def _default_client(config: Config) -> Any:
 
 
 class BotoInvoker:
-    def __init__(
-        self, *, idle_timeout_seconds: int, client_factory: Callable[[Config], Any] = _default_client
-    ) -> None:
+    def __init__(self, *, idle_timeout_seconds: int, client_factory: Callable[[Config], Any] = _default_client) -> None:
         self._idle = idle_timeout_seconds
         self._factory = client_factory
         self._client: Any = None
@@ -82,9 +80,7 @@ def _blocks(message: HarnessMessage) -> list[dict[str, Any]]:
     blocks: list[dict[str, Any]] = []
     if message.text is not None:
         blocks.append({"text": message.text})
-    blocks.extend(
-        {"toolUse": {"toolUseId": c.call_id, "name": c.name, "input": c.input}} for c in message.tool_calls
-    )
+    blocks.extend({"toolUse": {"toolUseId": c.call_id, "name": c.name, "input": c.input}} for c in message.tool_calls)
     blocks.extend(
         # The result goes back as JSON *text*: the harness's runtime rejects a {"json": ...} content block
         # ("unsupported type"), as found against a deployed harness.
@@ -135,7 +131,7 @@ class AgentCoreHarness:
             ]
         return params
 
-    async def invoke(self, request: HarnessRequest) -> AsyncIterator[HarnessEvent]:
+    async def invoke(self, request: HarnessRequest) -> AsyncGenerator[HarnessEvent, None]:
         params = self._params(request)
         loop = asyncio.get_running_loop()
         queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()

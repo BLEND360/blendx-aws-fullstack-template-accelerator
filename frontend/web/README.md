@@ -17,9 +17,12 @@ cd frontend/web && npm install && npm run dev      # http://localhost:5173
 `scripts/setup.py` writes `frontend/web/.env` with the `VITE_COGNITO_*` values.
 While they are empty the app runs in **local mode**: no sign-in, a banner says so,
 and the backend must have `LOCAL_AUTH_BYPASS=true` (the generated
-`backend/api/.env` does). With them filled, sign-in (PKCE against Cognito) is
+`backend/api/.env` does, with `ENVIRONMENT=local`, which the bypass requires). With them filled, sign-in (PKCE against Cognito) is
 required and local mode is not offered. Everything else the deployment decides
 (models, ...) comes from `GET /api/v1/configuration`; the SPA keeps no copy.
+
+`npm run build` fails unless all four `VITE_COGNITO_*` values are set. A production bundle must never run in
+local mode, so the build is the check; `scripts/deploy_app.py` passes them from the deployed stack.
 
 ## The chat
 
@@ -37,10 +40,11 @@ Start the API with recorded answers and the whole chat works with no credentials
 
 ```bash
 cd backend/api
-HARNESS_REPLAY=true uv run uvicorn app.main:app --reload
+ENVIRONMENT=local HARNESS_REPLAY=true uv run uvicorn app.main:app --reload
 ```
 
-In PowerShell, set the variable first: `$env:HARNESS_REPLAY = "true"`.
+In PowerShell, set the variables first: `$env:ENVIRONMENT = "local"` and `$env:HARNESS_REPLAY = "true"`.
+Without `ENVIRONMENT=local` the API refuses to start.
 
 A message containing the word **tool** plays the recorded turn that calls a tool (and the tool really
 runs); anything else plays the recorded text turn. The answer does not depend on the question, so the
@@ -63,15 +67,15 @@ one with an empty name (field error); stop the API and reload (service unavailab
 
 ## Where things go
 
-| Path | What |
-|------|------|
-| `src/tokens/` | The whole brand. Everything else imports `from "../tokens"`, never a file inside it |
-| `src/api/` | `apiFetch` (the only `fetch`), `ApiError`, session token, typed endpoint calls |
-| `src/ui/` | Presentational pieces shared by every layer above `api`: `ApiErrorAlert`, `LoadingIndicator` |
-| `src/auth/` | Session state machine (PKCE, rehydration, local mode) and the route guard |
-| `src/features/chat/` | The chat: timeline state (`chatState`), the conversation and turn hooks, the page, the tool card |
-| `src/features/items/` | The example page: list, create, field errors, service errors. Copy it |
-| `src/messages.ts` | Fixed UI strings; the UI shows these or an API error's own message, never a response body |
+| Path                                              | What                                                                                                                                  |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/tokens/`                                     | The whole brand. Everything else imports `from "../tokens"`, never a file inside it                                                   |
+| `src/api/`                                        | `apiFetch` (the only `fetch`), `ApiError`, session token, typed endpoint calls                                                        |
+| `src/ui/`                                         | Presentational pieces shared by every layer above `api`: `ApiErrorAlert`, `LoadingIndicator`                                          |
+| `src/auth/`                                       | Session state machine (PKCE, rehydration, local mode) and the route guard                                                             |
+| `src/features/chat/`                              | The chat: timeline state (`chatState`), the conversation and turn hooks, the page, the tool card                                      |
+| `src/features/items/`                             | The example page: list, create, field errors, service errors. Copy it                                                                 |
+| `src/messages.ts`                                 | Fixed UI strings; the UI shows these or an API error's own message, never a response body                                             |
 | `src/test/itemsStandin.ts`, `src/test/standin.ts` | Test double for `/api/v1/items` and the `fetch` wrapper over it, used only by the page tests (the dev server proxies to the real API) |
 
 A new page is a folder under `src/features/`, a route in `src/App.tsx` and a row in

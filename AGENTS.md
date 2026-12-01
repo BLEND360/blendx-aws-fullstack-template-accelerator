@@ -15,7 +15,6 @@ A fullstack app on AWS: React SPA, FastAPI backend, DynamoDB, and an AgentCore h
 | Agent behavior, model, memory | `harness/` | Deploy with `scripts/deploy_harness.py` (see below) |
 | AWS resources (network, data, compute, CDN, identity) | `infra/` | `uv run pytest -q` (from `infra/`) |
 | Deployment scripts | `scripts/` | Run the affected script with `--env dev` first |
-| Project docs (`docs/`) | `docs/` | `node scripts/validate-docs.mjs` (see [docs/SYNC_DOCS_GUIDELINES.md](./docs/SYNC_DOCS_GUIDELINES.md)) |
 
 Sibling services go in `backend/`, and sibling UIs go in `frontend/`.
 

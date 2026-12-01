@@ -64,7 +64,7 @@ class Result:
 
 
 def _tag_spec(c: config.Config, kind: str, name: str) -> list[dict]:
-    return [{"ResourceType": kind, "Tags": [{"Key": "Project", "Value": c.name}, {"Key": "Name", "Value": f"{c.name}-{name}"}]}]
+    return [{"ResourceType": kind, "Tags": [{"Key": "Project", "Value": c.name}, {"Key": "Name", "Value": f"{c.prefix}-{name}"}]}]
 
 
 def plan(c: config.Config, session, vpc_id: str) -> Plan:

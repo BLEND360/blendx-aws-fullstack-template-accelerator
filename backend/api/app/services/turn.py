@@ -114,7 +114,9 @@ class TurnService:
                 rounds += 1
                 if rounds > self._max_rounds:
                     raise ToolFailedError(
-                        "The assistant used too many tool steps.", dependency=TOOL, detail=f"more than {self._max_rounds} tool rounds"
+                        "The assistant used too many tool steps.",
+                        dependency=TOOL,
+                        detail=f"more than {self._max_rounds} tool rounds",
                     )
                 results: list[ToolResultBlock] = []
                 for call in pending:
@@ -123,11 +125,15 @@ class TurnService:
                     results.append(ToolResultBlock(call.call_id, outcome.status, outcome.result))
                     answered.add(call.call_id)
                 messages = [
-                    HarnessMessage("assistant", tool_calls=tuple(ToolCall(c.call_id, c.name, c.input or {}) for c in pending)),
+                    HarnessMessage(
+                        "assistant", tool_calls=tuple(ToolCall(c.call_id, c.name, c.input or {}) for c in pending)
+                    ),
                     HarnessMessage("user", tool_results=tuple(results)),
                 ]
             yield Done()
-        except Exception as exc:  # noqa: BLE001 - a turn that fails after the stream opened must still end with an event
+        except (
+            Exception
+        ) as exc:  # noqa: BLE001 - a turn that fails after the stream opened must still end with an event
             if isinstance(exc, AppError):
                 code, retryable = exc.code, exc.retryable
                 logger.error("turn_failed", session_id=record.session_id, code=code, detail=exc.detail or exc.message)

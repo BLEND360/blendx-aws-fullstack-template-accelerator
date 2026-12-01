@@ -19,13 +19,15 @@ from typing import Any
 from botocore.exceptions import (
     BotoCoreError,
     ClientError,
+)
+from botocore.exceptions import ConnectionError as BotoConnectionError
+from botocore.exceptions import (
     ConnectTimeoutError,
     EndpointConnectionError,
     HTTPClientError,
     NoCredentialsError,
     ReadTimeoutError,
 )
-from botocore.exceptions import ConnectionError as BotoConnectionError
 
 from app.core.context import get_request_id
 
@@ -216,8 +218,12 @@ def classify_aws_error(exc: BaseException, *, dependency: str) -> AppError:
         cls, sentence = _CLIENT_ERRORS.get(code, (AppError, "{Label} returned an unexpected error."))
         return cls(sentence.format(**fmt), dependency=dependency, detail=f"{code}: {exc}")
     if isinstance(exc, (ConnectTimeoutError, ReadTimeoutError)):
-        return UpstreamTimeoutError("{Label} took too long to respond.".format(**fmt), dependency=dependency, detail=str(exc))
-    if isinstance(exc, (HTTPClientError, EndpointConnectionError, BotoConnectionError)):  # HTTPClientError: stream reset
+        return UpstreamTimeoutError(
+            "{Label} took too long to respond.".format(**fmt), dependency=dependency, detail=str(exc)
+        )
+    if isinstance(
+        exc, (HTTPClientError, EndpointConnectionError, BotoConnectionError)
+    ):  # HTTPClientError: stream reset
         return UnavailableError("{Label} could not be reached.".format(**fmt), dependency=dependency, detail=str(exc))
     if isinstance(exc, NoCredentialsError):
         return MisconfiguredError(

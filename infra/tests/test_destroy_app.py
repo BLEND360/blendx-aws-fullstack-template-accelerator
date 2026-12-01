@@ -39,7 +39,9 @@ class World:
     def __init__(self, c: config.Config, *, harness=True):
         self.c, self.log, self.account = c, [], ACCOUNT
         self.fail: dict[str, ClientError] = {}  # "<call>:<id>" -> error to raise
-        self.waiter_fail: set[str] = set()  # waiters that end in a WaiterError (a stack that ends DELETE_FAILED, a timeout)
+        self.waiter_fail: set[str] = (
+            set()
+        )  # waiters that end in a WaiterError (a stack that ends DELETE_FAILED, a timeout)
         self.deny: set[str] = set()  # read calls that answer AccessDenied
         self.versions: dict[str, list[dict]] = {}
         self.s3_errors = False
@@ -53,19 +55,48 @@ class World:
         self.pools = {POOL: "acme-portal-111122223333"}
         self.endpoints = ["DEFAULT", "PROD"]
         # a network prepared by prepare_network.py, plus things that must survive
-        self.nats = [{"NatGatewayId": "nat-ours", "VpcId": VPC, "State": "available", "Tags": tagged(c.name, f"{c.name}-nat")},
-                     {"NatGatewayId": "nat-other-project", "VpcId": VPC, "State": "available", "Tags": tagged("another", "another-nat")},
-                     {"NatGatewayId": "nat-other-name", "VpcId": VPC, "State": "available", "Tags": tagged(c.name, "someone-elses-nat")},
-                     {"NatGatewayId": "nat-untagged", "VpcId": VPC, "State": "available", "Tags": []}]
-        self.subnets = [{"SubnetId": "subnet-ours-a", "VpcId": VPC, "Tags": tagged(c.name, f"{c.name}-private-a")},
-                        {"SubnetId": "subnet-ours-b", "VpcId": VPC, "Tags": tagged(c.name, f"{c.name}-private-b")},
-                        {"SubnetId": "subnet-public", "VpcId": VPC, "Tags": []}]
-        self.route_tables = [{"RouteTableId": "rtb-ours", "VpcId": VPC, "Tags": tagged(c.name, f"{c.name}-private"),
-                              "Associations": [{"RouteTableAssociationId": "assoc-a", "SubnetId": "subnet-ours-a", "Main": False},
-                                               {"RouteTableAssociationId": "assoc-b", "SubnetId": "subnet-ours-b", "Main": False}]},
-                             {"RouteTableId": "rtb-main", "VpcId": VPC, "Tags": [], "Associations": [{"RouteTableAssociationId": "assoc-m", "Main": True}]}]
-        self.addresses = [{"AllocationId": "eipalloc-ours", "NatGatewayId": "nat-ours", "Tags": tagged(c.name, f"{c.name}-nat")},
-                          {"AllocationId": "eipalloc-other", "Tags": []}]
+        self.nats = [
+            {"NatGatewayId": "nat-ours", "VpcId": VPC, "State": "available", "Tags": tagged(c.name, f"{c.prefix}-nat")},
+            {
+                "NatGatewayId": "nat-other-project",
+                "VpcId": VPC,
+                "State": "available",
+                "Tags": tagged("another", "another-nat"),
+            },
+            {
+                "NatGatewayId": "nat-other-name",
+                "VpcId": VPC,
+                "State": "available",
+                "Tags": tagged(c.name, "someone-elses-nat"),
+            },
+            {"NatGatewayId": "nat-untagged", "VpcId": VPC, "State": "available", "Tags": []},
+        ]
+        self.subnets = [
+            {"SubnetId": "subnet-ours-a", "VpcId": VPC, "Tags": tagged(c.name, f"{c.prefix}-private-a")},
+            {"SubnetId": "subnet-ours-b", "VpcId": VPC, "Tags": tagged(c.name, f"{c.prefix}-private-b")},
+            {"SubnetId": "subnet-public", "VpcId": VPC, "Tags": []},
+        ]
+        self.route_tables = [
+            {
+                "RouteTableId": "rtb-ours",
+                "VpcId": VPC,
+                "Tags": tagged(c.name, f"{c.prefix}-private"),
+                "Associations": [
+                    {"RouteTableAssociationId": "assoc-a", "SubnetId": "subnet-ours-a", "Main": False},
+                    {"RouteTableAssociationId": "assoc-b", "SubnetId": "subnet-ours-b", "Main": False},
+                ],
+            },
+            {
+                "RouteTableId": "rtb-main",
+                "VpcId": VPC,
+                "Tags": [],
+                "Associations": [{"RouteTableAssociationId": "assoc-m", "Main": True}],
+            },
+        ]
+        self.addresses = [
+            {"AllocationId": "eipalloc-ours", "NatGatewayId": "nat-ours", "Tags": tagged(c.name, f"{c.prefix}-nat")},
+            {"AllocationId": "eipalloc-other", "Tags": []},
+        ]
 
     def maybe_fail(self, key):
         if key in self.fail:
@@ -102,7 +133,9 @@ class World:
                     raise err("ValidationError", f"Stack with id {StackName} does not exist")
                 outputs = {
                     c.auth_stack: {"UserPoolId": POOL},
-                    c.harness_stack: {"ApplicationHarnessAssistantArnOutputAB12": f"arn:aws:bedrock-agentcore:eu-west-1:{ACCOUNT}:harness/{HARNESS_ID}"},
+                    c.harness_stack: {
+                        "ApplicationHarnessAssistantArnOutputAB12": f"arn:aws:bedrock-agentcore:eu-west-1:{ACCOUNT}:harness/{HARNESS_ID}"
+                    },
                 }.get(StackName, {})
                 return {"Stacks": [{"Outputs": [{"OutputKey": k, "OutputValue": v} for k, v in outputs.items()]}]}
 
@@ -159,9 +192,16 @@ class World:
             def paginate(self, Bucket):
                 keys = sorted(world.buckets.get(Bucket, []))
                 if self.kind == "list_objects_v2":
-                    return [{"Contents": [{"Key": k} for k in keys[i : i + 1500]]} for i in range(0, len(keys), 1500)] or [{}]
+                    return [
+                        {"Contents": [{"Key": k} for k in keys[i : i + 1500]]} for i in range(0, len(keys), 1500)
+                    ] or [{}]
                 versions = world.versions.get(Bucket, [])
-                return [{"Versions": [v for v in versions if not v.get("marker")], "DeleteMarkers": [v for v in versions if v.get("marker")]}]
+                return [
+                    {
+                        "Versions": [v for v in versions if not v.get("marker")],
+                        "DeleteMarkers": [v for v in versions if v.get("marker")],
+                    }
+                ]
 
         class S3:
             def head_bucket(self, Bucket):
@@ -174,13 +214,19 @@ class World:
                 return Paginator(name)
 
             def delete_objects(self, Bucket, Delete):
-                assert Delete.get("Quiet") is True and len(Delete["Objects"]) <= 1000  # Quiet lives inside Delete in the real API
+                assert (
+                    Delete.get("Quiet") is True and len(Delete["Objects"]) <= 1000
+                )  # Quiet lives inside Delete in the real API
                 world.delete_batches.append(len(Delete["Objects"]))
                 if world.s3_errors:
                     return {"Errors": [{"Key": Delete["Objects"][0]["Key"], "Code": "AccessDenied"}]}
                 for obj in Delete["Objects"]:
                     if "VersionId" in obj:
-                        world.versions[Bucket] = [v for v in world.versions[Bucket] if (v["Key"], v["VersionId"]) != (obj["Key"], obj["VersionId"])]
+                        world.versions[Bucket] = [
+                            v
+                            for v in world.versions[Bucket]
+                            if (v["Key"], v["VersionId"]) != (obj["Key"], obj["VersionId"])
+                        ]
                     else:
                         world.buckets[Bucket].discard(obj["Key"])
                 if world.log[-1:] != [f"s3-empty:{Bucket}"]:
@@ -204,7 +250,10 @@ class World:
                 if {t["Key"]: t["Value"] for t in resource.get("Tags", [])}.get("Project") not in f["Values"]:
                     return False
             if f["Name"] == "tag:Name":
-                if not any(fnmatch.fnmatch({t["Key"]: t["Value"] for t in resource.get("Tags", [])}.get("Name", ""), v) for v in f["Values"]):
+                if not any(
+                    fnmatch.fnmatch({t["Key"]: t["Value"] for t in resource.get("Tags", [])}.get("Name", ""), v)
+                    for v in f["Values"]
+                ):
                     return False
             if f["Name"] == "state" and resource.get("State") not in f["Values"]:
                 return False
@@ -218,9 +267,13 @@ class World:
                 return {"NatGateways": [n for n in world.nats if world._is_ours(n, Filter) and n["State"] != "deleted"]}
 
             def delete_nat_gateway(self, NatGatewayId):
-                assert next(n for n in world.nats if n["NatGatewayId"] == NatGatewayId)["State"] != "deleting", "already being deleted"
+                assert (
+                    next(n for n in world.nats if n["NatGatewayId"] == NatGatewayId)["State"] != "deleting"
+                ), "already being deleted"
                 world.log.append(f"nat:{NatGatewayId}")
-                next(n for n in world.nats if n["NatGatewayId"] == NatGatewayId)["State"] = "deleting"  # until its waiter returns
+                next(n for n in world.nats if n["NatGatewayId"] == NatGatewayId)[
+                    "State"
+                ] = "deleting"  # until its waiter returns
 
             def describe_route_tables(self, Filters):
                 return {"RouteTables": [t for t in world.route_tables if world._is_ours(t, Filters)]}
@@ -246,7 +299,9 @@ class World:
                 return {"Addresses": [a for a in world.addresses if world._is_ours(a, Filters)]}
 
             def release_address(self, AllocationId):
-                holder = next((a.get("NatGatewayId") for a in world.addresses if a["AllocationId"] == AllocationId), None)
+                holder = next(
+                    (a.get("NatGatewayId") for a in world.addresses if a["AllocationId"] == AllocationId), None
+                )
                 if holder and next(n for n in world.nats if n["NatGatewayId"] == holder)["State"] != "deleted":
                     raise err("InvalidIPAddress.InUse", "the address is still held by a NAT gateway")
                 world.log.append(f"eip:{AllocationId}")
@@ -320,7 +375,12 @@ def c(tmp_path) -> config.Config:
 
 
 def run(c, world, *args):
-    return destroy_app.main([*args], cfg=c, session=type("S", (), {"client": lambda self, name: world.client(name)})(), sleep=lambda _: None)
+    return destroy_app.main(
+        ["--env", "staging", *args],
+        cfg=c,
+        session=type("S", (), {"client": lambda self, name: world.client(name)})(),
+        sleep=lambda _: None,
+    )
 
 
 def confirm(c) -> list[str]:
@@ -384,11 +444,17 @@ def test_the_session_secret_is_deleted_without_a_recovery_window(c):
 def test_only_what_the_project_owns_goes_not_other_projects_or_untagged_resources(c):
     world = World(c)
     run(c, world, *confirm(c))
-    assert [n["NatGatewayId"] for n in world.nats if n["State"] != "deleted"] == ["nat-other-project", "nat-other-name", "nat-untagged"]
+    assert [n["NatGatewayId"] for n in world.nats if n["State"] != "deleted"] == [
+        "nat-other-project",
+        "nat-other-name",
+        "nat-untagged",
+    ]
     assert [s["SubnetId"] for s in world.subnets] == ["subnet-public"]
     assert [t["RouteTableId"] for t in world.route_tables] == ["rtb-main"]
     assert [a["AllocationId"] for a in world.addresses] == ["eipalloc-other"]
-    assert world.route_tables[0]["Associations"] == [{"RouteTableAssociationId": "assoc-m", "Main": True}]  # the main table is untouched
+    assert world.route_tables[0]["Associations"] == [
+        {"RouteTableAssociationId": "assoc-m", "Main": True}
+    ]  # the main table is untouched
 
 
 def test_a_main_route_table_is_never_touched_even_if_someone_tagged_it_with_the_project(c):
@@ -462,7 +528,9 @@ def test_a_failed_deletion_is_reported_and_what_depended_on_it_is_not_attempted(
     out = capsys.readouterr()
     assert c.app_stack in out.err + out.out and "AccessDenied" in out.err + out.out
     # the registry, the bucket and every network piece depend on the app: none was touched
-    assert f"ecr:{c.ecr_repository}" not in world.log and not any(e.startswith(("nat:", "subnet:", "eip:")) for e in world.log)
+    assert f"ecr:{c.ecr_repository}" not in world.log and not any(
+        e.startswith(("nat:", "subnet:", "eip:")) for e in world.log
+    )
 
 
 def test_a_failure_in_one_independent_step_does_not_stop_the_others(c):
@@ -476,7 +544,12 @@ def test_the_end_lists_what_still_exists(c, capsys):
     world = World(c)
     world.fail["delete_subnet:subnet-ours-a"] = err("DependencyViolation")
     sleeper = lambda _: None  # noqa: E731
-    destroy_app.main([*confirm(c)], cfg=c, session=type("S", (), {"client": lambda self, name: world.client(name)})(), sleep=sleeper)
+    destroy_app.main(
+        ["--env", "staging", *confirm(c)],
+        cfg=c,
+        session=type("S", (), {"client": lambda self, name: world.client(name)})(),
+        sleep=sleeper,
+    )
     assert "subnet-ours-a" in capsys.readouterr().out.split("Still exists")[-1]
 
 
@@ -497,7 +570,7 @@ def test_a_subnet_that_is_still_in_use_is_retried_before_giving_up(c):
             return real.delete_subnet(SubnetId=SubnetId)
 
     session = type("S", (), {"client": lambda self, name: Flaky() if name == "ec2" else world.client(name)})()
-    assert destroy_app.main([*confirm(c)], cfg=c, session=session, sleep=lambda _: None) == 0
+    assert destroy_app.main(["--env", "staging", *confirm(c)], cfg=c, session=session, sleep=lambda _: None) == 0
     assert len(attempts) >= 3 and "subnet-ours-a" not in [s["SubnetId"] for s in world.subnets]
 
 
@@ -550,7 +623,10 @@ def test_a_nat_that_is_already_being_deleted_is_waited_for_not_deleted_again_and
 def test_every_version_and_delete_marker_and_batches_of_at_most_a_thousand_go_before_the_bucket(c):
     world = World(c)
     world.buckets[c.web_bucket] = {f"assets/f{i}.js" for i in range(2500)}
-    world.versions[c.web_bucket] = [{"Key": "index.html", "VersionId": "v1"}, {"Key": "index.html", "VersionId": "v2", "marker": True}]
+    world.versions[c.web_bucket] = [
+        {"Key": "index.html", "VersionId": "v1"},
+        {"Key": "index.html", "VersionId": "v2", "marker": True},
+    ]
     assert run(c, world, *confirm(c)) == 0
     assert c.web_bucket not in world.buckets
     assert max(world.delete_batches) <= 1000 and sum(world.delete_batches) == 2500 + 2
@@ -565,8 +641,17 @@ def test_an_object_that_could_not_be_deleted_is_a_reported_failure_and_the_bucke
 
 def test_with_an_existing_vpc_only_its_tagged_resources_go_not_a_tagged_one_in_another_vpc(c):
     world = World(c)
-    world.subnets.append({"SubnetId": "subnet-elsewhere", "VpcId": OTHER_VPC, "Tags": tagged(c.name, f"{c.name}-private-z")})
-    world.nats.append({"NatGatewayId": "nat-elsewhere", "VpcId": OTHER_VPC, "State": "available", "Tags": tagged(c.name, f"{c.name}-nat")})
+    world.subnets.append(
+        {"SubnetId": "subnet-elsewhere", "VpcId": OTHER_VPC, "Tags": tagged(c.name, f"{c.prefix}-private-z")}
+    )
+    world.nats.append(
+        {
+            "NatGatewayId": "nat-elsewhere",
+            "VpcId": OTHER_VPC,
+            "State": "available",
+            "Tags": tagged(c.name, f"{c.prefix}-nat"),
+        }
+    )
     assert run(c, world, *confirm(c)) == 0
     assert "subnet:subnet-elsewhere" not in world.log and "nat:nat-elsewhere" not in world.log
     assert "subnet:subnet-ours-a" in world.log and "nat:nat-ours" in world.log
@@ -588,7 +673,9 @@ def test_a_network_the_template_created_plans_no_network_deletions_besides_its_s
     assert run(c, world, *confirm(c)) == 0
     assert f"stack:{c.network_stack}" in world.log
     assert not any(e.startswith(("nat:", "subnet:", "route-table:", "eip:")) for e in world.log)
-    assert len(world.nats) == 4 and len(world.subnets) == 3 and len(world.route_tables) == 2 and len(world.addresses) == 2
+    assert (
+        len(world.nats) == 4 and len(world.subnets) == 3 and len(world.route_tables) == 2 and len(world.addresses) == 2
+    )
 
 
 def test_a_harness_stack_that_cannot_be_resolved_is_a_reported_failure_not_a_traceback(c, capsys):
@@ -601,7 +688,14 @@ def test_a_harness_stack_that_cannot_be_resolved_is_a_reported_failure_not_a_tra
         def describe_stacks(self, StackName):
             return {"Stacks": [{"Outputs": []}]}
 
-    session = type("S", (), {"client": lambda self, name: NoOutputs() if name == "cloudformation" else world.client(name)})()
-    assert destroy_app.main(["--everything", *confirm(c)], cfg=c, session=session, sleep=lambda _: None) == 1
+    session = type(
+        "S", (), {"client": lambda self, name: NoOutputs() if name == "cloudformation" else world.client(name)}
+    )()
+    assert (
+        destroy_app.main(
+            ["--env", "staging", "--everything", *confirm(c)], cfg=c, session=session, sleep=lambda _: None
+        )
+        == 1
+    )
     out = capsys.readouterr()
     assert "has no output" in out.err and "Still exists" in out.out

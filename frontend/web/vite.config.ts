@@ -1,4 +1,5 @@
 import react from "@vitejs/plugin-react";
+import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
 // The local API. Production reaches the same paths through CloudFront, so the
@@ -6,8 +7,32 @@ import { defineConfig } from "vitest/config";
 // destination is named, and it is a dev-server constant, not configuration.
 const LOCAL_API = "http://localhost:8000";
 
+const COGNITO_VARS = [
+  "VITE_COGNITO_REGION",
+  "VITE_COGNITO_USER_POOL_ID",
+  "VITE_COGNITO_APP_CLIENT_ID",
+  "VITE_COGNITO_DOMAIN",
+] as const;
+
+// Without these the SPA runs in local mode and skips sign-in. A production bundle must never do that,
+// so an incomplete Cognito config fails the build instead of shipping an open front door.
+function requireCognitoInProduction(): Plugin {
+  return {
+    name: "require-cognito-in-production",
+    apply: "build",
+    configResolved(config) {
+      if (config.mode !== "production") return;
+      const fromFiles = loadEnv(config.mode, config.envDir ?? process.cwd(), "VITE_");
+      const missing = COGNITO_VARS.filter((key) => !(process.env[key] || fromFiles[key]));
+      if (missing.length > 0) {
+        throw new Error(`Production build needs sign-in configured. Missing: ${missing.join(", ")}`);
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), requireCognitoInProduction()],
   server: {
     // Cognito only returns to http://localhost:5173/; a silent hop to another port breaks sign-in.
     strictPort: true,

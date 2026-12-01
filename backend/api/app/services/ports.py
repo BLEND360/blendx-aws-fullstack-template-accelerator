@@ -5,7 +5,7 @@ repositories/ and harness/. Services compose these, never concrete adapters,
 so every service is testable with a stand-in and no AWS.
 """
 
-from collections.abc import AsyncIterator, Iterator, Sequence
+from collections.abc import AsyncGenerator, Iterator, Sequence
 from typing import Protocol
 
 from app.core.models import (
@@ -51,7 +51,7 @@ class HarnessPort(Protocol):
     inside the stream. Cancelling the consumer cancels the invocation.
     """
 
-    def invoke(self, request: HarnessRequest) -> AsyncIterator[HarnessEvent]: ...
+    def invoke(self, request: HarnessRequest) -> AsyncGenerator[HarnessEvent, None]: ...
 
 
 class MemoryPort(Protocol):

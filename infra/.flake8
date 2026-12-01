@@ -1,0 +1,7 @@
+[flake8]
+max-line-length = 120
+extend-ignore = E203
+exclude = .venv,.pytest_cache,.ruff_cache,.import_linter_cache,__pycache__
+per-file-ignores =
+    # Test fixtures hold long literal TOML/CloudFormation text, sys.path set-up precedes imports, and single-letter names mirror the TOML/CLI names under test.
+    tests/*: E501,E402,E741

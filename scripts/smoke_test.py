@@ -69,7 +69,7 @@ def wait_for_health(
 
 
 def public_url(env: str) -> str:
-    c = load_config()
+    c = load_config(env)
     c.sizing(env)
     session = boto3.Session(region_name=c.aws_region)
     check_account(c, session)

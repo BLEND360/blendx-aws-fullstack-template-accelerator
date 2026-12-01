@@ -2,7 +2,7 @@
 
 One repository a team clones to get a deployed, authenticated fullstack app on
 AWS whose business logic already calls an AgentCore harness. Set the values in
-`project.toml`, run `uv run --project infra python scripts/deploy.py --env dev`, and an agent is
+`project.toml`, run `uv run --project infra python scripts/deploy.py --env staging`, and an agent is
 responding on a private AWS topology.
 
 Tracking issue: [BLEND360/blendx-core#1144](https://github.com/BLEND360/blendx-core/issues/1144).
@@ -15,7 +15,7 @@ Tracking issue: [BLEND360/blendx-core#1144](https://github.com/BLEND360/blendx-c
 | Agent integration | Invoke a harness, stream the answer as SSE, dispatch tools; no AWS error message ever reaches the browser |
 | Starter harness | A model plus managed memory, deployed with the `agentcore` CLI. Point at an existing harness by setting `harness.arn` and `harness.endpoint` |
 | Infrastructure | CDK (Python) for network, identity, data, compute, CDN |
-| CI/CD | GitHub Actions checks pull requests and deploys from `main` with OIDC; PRs from this repository also get a read-only CDK diff |
+| CI/CD | GitHub Actions checks pull requests, deploys `develop` to staging and `main` to production, with OIDC; PRs from this repository also get a read-only CDK diff |
 
 ```
 CloudFront (only public entry)
@@ -55,7 +55,7 @@ docker compose up --build     # web http://localhost:5173, API http://localhost:
 ```
 
 Locally the API keeps sessions and items in memory and skips sign-in
-(`LOCAL_AUTH_BYPASS=true`). `/ready` reports `degraded` until you have AWS
+(`LOCAL_AUTH_BYPASS=true`, with `ENVIRONMENT=local`). `/ready` reports `degraded` until you have AWS
 credentials and a harness; that is expected. To chat without any harness, start
 the API with recorded answers (`HARNESS_REPLAY=true`, see
 [frontend/web/README.md](frontend/web/README.md#showing-it-without-aws)).
@@ -82,7 +82,7 @@ Section 1's `setup.py` must have run first: the harness step writes into `backen
 From the repo root:
 
 ```bash
-uv run --project infra python scripts/deploy.py --env dev
+uv run --project infra python scripts/deploy.py --env staging
 ```
 
 That runs, in order, everything below and ends by printing the app's public URL: account setup, data, sign-in,
@@ -122,7 +122,7 @@ uv run --project infra python scripts/deploy_harness.py
 
 # the app: network (unless [network] points at an existing VPC), API service, SPA, CloudFront.
 # Needs Docker and npm. Also adds the public URL to [auth] callback_urls in project.toml.
-uv run --project infra python scripts/deploy_app.py --env dev
+uv run --project infra python scripts/deploy_app.py --env staging
 ```
 
 **Checking the harness step.** `deploy_harness.py` writes `HARNESS_ARN` and `HARNESS_ENDPOINT` into
@@ -153,7 +153,7 @@ endpoint `PROD` points at one harness version, so an update changes it for every
 ### Network
 
 By default the template creates its own VPC (`<name>-network`: two zones, private subnets for the API and its load
-balancer, one NAT gateway in `dev` and two in `prod`, set by `nat_gateways` in `[environments]`). The API has no
+balancer, one NAT gateway in `staging` and two in `production`, set by `nat_gateways` in `[environments]`). The API has no
 public IP and CloudFront reaches it through the internal load balancer.
 
 Some organizations do not allow creating an internet gateway, and then the template cannot create that VPC:
@@ -207,7 +207,7 @@ uv run --project infra python scripts/create_user.py you@example.com      # asks
 ```
 
 `deploy_auth.py` writes `COGNITO_*` and `VITE_COGNITO_*` into the `.env` files, makes sure `AUTH_JWT_SECRET`
-exists and sets `LOCAL_AUTH_BYPASS=false` (set it back to `true` to skip sign-in locally). Restart the API and
+exists and sets `LOCAL_AUTH_BYPASS=false` (set it back to `true` to skip sign-in locally). The local switches (`LOCAL_AUTH_BYPASS`, `HARNESS_REPLAY`) only start with `ENVIRONMENT=local`, which `setup.py` writes; the API refuses to start with them anywhere else. Restart the API and
 the web app, open http://localhost:5173 and sign in. No sign-in value is copied by hand.
 
 Groups become the API's roles (`admin`, `user`); nobody can self sign-up, so users come from `create_user.py`.
@@ -243,26 +243,38 @@ credentials in `~/.aws`, and restart. `/ready` should then report `ok`.
 
 ### GitHub Actions
 
+Two environments, each a complete, separate deployment: `staging` (stacks and resources named `<name>-staging`) and
+`production` (`<name>-production`). `develop` deploys to staging and `main` to production.
+
 `.github/workflows/ci.yml` runs API, infrastructure and web checks on pull requests. Same-repository PRs also
-get a read-only `cdk diff --method=template`; forks run the checks without AWS access. A push to `main` runs
-`.github/workflows/deploy.yml` after CI succeeds. It deploys roles, sign-in, data and harness, then updates the
-API image, app stack, SPA and public health check. A manual run can choose `dev` or `prod`.
+get a read-only `cdk diff --method=template` against staging; forks run the checks without AWS access. A push to
+`develop` or `main` runs `.github/workflows/deploy.yml` after CI succeeds. It deploys roles, sign-in, data and
+harness, then updates the API image, app stack, SPA and public health check of that branch's environment. A manual
+run can choose `staging` or `production`.
 
-Before enabling the workflow, run `uv run --project infra python scripts/bootstrap.py` once from a machine with
-AWS credentials for the account in `project.toml`. It bootstraps CDK, creates the GitHub OIDC provider if needed,
-deploys the roles and prints the `gh variable set` commands. Create GitHub Environments `dev` and `prod` first,
-then set `AWS_DIFF_ROLE_ARN` and `AWS_REGION` as repository variables, plus `AWS_DEPLOY_ROLE_ARN` and
-`AWS_REGION` in each Environment. Restrict both Environments to branch `main`; require reviewers for `prod` and
-none for `dev`.
+Before enabling the workflow, run `uv run --project infra python scripts/bootstrap.py --env staging`, then
+`--env production`, once each from a machine with AWS credentials for the account in `project.toml`. Each run
+bootstraps CDK, creates the GitHub OIDC provider if needed, deploys that environment's roles, and prints the
+`gh variable set` commands. Create GitHub Environments named `staging` and `production` first, then set:
 
-The deploy role's OIDC trust requires a configured Environment and `refs/heads/main`. The PR role can read the
-project's deployment inputs and assume only CDK's lookup role; it cannot deploy or publish resources. No AWS
-access keys belong in GitHub secrets. Until ST-12 supports a separate AWS account per environment, all configured
-Environments must point to the account in `project.toml`.
+- repository variables `AWS_DIFF_ROLE_ARN` (staging's diff role) and `AWS_REGION`;
+- in each Environment, `AWS_DEPLOY_ROLE_ARN` and `AWS_REGION`.
 
-On the first deployment, the app's CloudFront URL may be added to `[auth].callback_urls` in `project.toml`.
-The workflow then stops and prints that change; commit it and rerun the deployment. The harness CDK tests
-(`harness/agentcore/cdk/test/`) are not run by CI.
+Restrict `staging` to branch `develop` and `production` to branch `main`. Require reviewers on `production`, none on
+`staging`.
+
+Each deploy role's OIDC trust requires its own GitHub Environment and its own branch (`refs/heads/develop` for
+staging, `refs/heads/main` for production). The PR role can read the project's deployment inputs and assume only
+CDK's lookup role; it cannot deploy or publish resources. No AWS access keys belong in GitHub secrets. Until ST-12
+supports a separate AWS account per environment, both environments must point to the account in `project.toml`.
+
+#### Upgrading from `dev` and `prod`
+
+Earlier versions deployed unsuffixed stacks named `<name>-roles`, `<name>-app`, and so on, for both `dev` and `prod`.
+Those names are no longer derived. Before the first deployment under the new names, destroy the old stacks with the
+previous version of this template (`scripts/destroy_app.py --confirm <name> --everything`), or they keep running and
+keep their resources. Then rename the GitHub Environments `dev` and `prod` to `staging` and `production`, and run
+`bootstrap.py` for each as above. The data stack's tables are deleted with the old stacks, so export any data first.
 
 ## Architecture
 

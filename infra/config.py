@@ -11,9 +11,10 @@ from pathlib import Path
 
 PROJECT_TOML = Path(__file__).resolve().parent.parent / "project.toml"
 
-# Lowercase, hyphenated, short enough that the longest derived name (the S3
-# bucket) stays under 63 chars.
-_NAME = re.compile(r"^[a-z](?!.*--)[a-z0-9-]{1,22}[a-z0-9]$")
+# Lowercase, hyphenated. The project name is at most 20 chars so that the longest derived name
+# (the S3 bucket: name + "-production" + account + the longest region) stays under 63 chars,
+# and the ALB name (name + "-production") stays under 32.
+_NAME = re.compile(r"^[a-z](?!.*--)[a-z0-9-]{1,18}[a-z0-9]$")
 _ACCOUNT = re.compile(r"^\d{12}$")
 _VPC_ID = re.compile(r"^vpc-[0-9a-f]+$")
 _SUBNET_ID = re.compile(r"^subnet-[0-9a-f]+$")
@@ -25,6 +26,9 @@ _GITHUB = re.compile(r"^[A-Za-z0-9._-]+$")
 _CALLBACK_URL = re.compile(r"^(https://[^\s*#]+|http://localhost(:\d+)?(/[^\s*#]*)?)$")
 # Cognito rejects these words in a hosted-UI domain prefix, and ours starts with the project name.
 _COGNITO_RESERVED = ("aws", "amazon", "cognito")
+# The two environments. Each has its own stacks and names, and deploys from one branch.
+ENVIRONMENTS = {"staging": "develop", "production": "main"}  # environment -> branch that deploys to it
+DEFAULT_ENVIRONMENT = "staging"  # used by local-only commands (scripts/setup.py) that do not pick one
 # The SPA's dev server; always an allowed return address for sign-in and sign-out.
 LOCAL_CALLBACK_URL = "http://localhost:5173/"
 
@@ -63,6 +67,7 @@ class ExistingNetwork:
 @dataclass(frozen=True)
 class Config:
     name: str
+    env: str
     aws_account: str
     aws_region: str
     github_org: str
@@ -73,7 +78,18 @@ class Config:
     model_ids: tuple[str, ...]
     auth_callback_urls: tuple[str, ...]
     environments: dict[str, Sizing]
+    image_retention_count: int = 30
     existing_network: ExistingNetwork | None = None
+
+    @property
+    def prefix(self) -> str:
+        """Every derived resource name starts with this: the project and the environment."""
+        return f"{self.name}-{self.env}"
+
+    @property
+    def branch(self) -> str:
+        """The branch that deploys to this environment, and the only one its deploy role trusts."""
+        return ENVIRONMENTS[self.env]
 
     @property
     def uses_existing_network(self) -> bool:
@@ -82,27 +98,29 @@ class Config:
     # Stacks
     @property
     def roles_stack(self) -> str:
-        return f"{self.name}-roles"
+        return f"{self.prefix}-roles"
 
     @property
     def auth_stack(self) -> str:
-        return f"{self.name}-auth"
+        return f"{self.prefix}-auth"
 
     @property
     def data_stack(self) -> str:
-        return f"{self.name}-data"
+        return f"{self.prefix}-data"
 
     @property
     def app_stack(self) -> str:
-        return f"{self.name}-app"
+        return f"{self.prefix}-app"
 
     @property
     def network_stack(self) -> str:
-        return f"{self.name}-network"
+        return f"{self.prefix}-network"
 
     def sizing(self, env: str) -> Sizing:
         if env not in self.environments:
-            raise ValueError(f"environment {env!r} is not defined in project.toml; valid: {', '.join(self.environments)}")
+            raise ValueError(
+                f"environment {env!r} is not defined in project.toml; valid: {', '.join(self.environments)}"
+            )
         return self.environments[env]
 
     def role_arn(self, role_name: str) -> str:
@@ -110,82 +128,82 @@ class Config:
 
     @property
     def diff_role(self) -> str:
-        return f"{self.name}-github-diff"
+        return f"{self.prefix}-github-diff"
 
     # Sign-in (Cognito)
     @property
     def user_pool(self) -> str:
-        return f"{self.name}-users"
+        return f"{self.prefix}-users"
 
     @property
     def app_client(self) -> str:
-        return f"{self.name}-web"
+        return f"{self.prefix}-web"
 
     @property
     def cognito_domain_prefix(self) -> str:
         """Unique per region, so the account disambiguates, like the web bucket."""
-        return f"{self.name}-{self.aws_account}"
+        return f"{self.prefix}-{self.aws_account}"
 
     # Compute
     @property
     def ecr_repository(self) -> str:
-        return self.name
+        return self.prefix
 
     @property
     def cluster(self) -> str:
-        return f"{self.name}-cluster"
+        return f"{self.prefix}-cluster"
 
     @property
     def service(self) -> str:
-        return f"{self.name}-api"
+        return f"{self.prefix}-api"
 
     @property
     def load_balancer(self) -> str:
-        return f"{self.name}-alb"
+        return self.prefix
 
     @property
     def log_group(self) -> str:
-        return f"/{self.name}/api"
+        return f"/{self.prefix}/api"
 
     @property
     def auth_jwt_secret_name(self) -> str:
-        return f"{self.name}/auth-jwt-secret"
+        return f"{self.prefix}/auth-jwt-secret"
 
     # Data
     @property
     def sessions_table(self) -> str:
-        return f"{self.name}-sessions"
+        return f"{self.prefix}-sessions"
 
     @property
     def items_table(self) -> str:
-        return f"{self.name}-items"
+        return f"{self.prefix}-items"
 
     # IAM
     @property
     def deploy_role(self) -> str:
-        return f"{self.name}-github-deploy"
+        return f"{self.prefix}-github-deploy"
 
     @property
     def task_role(self) -> str:
-        return f"{self.name}-task"
+        return f"{self.prefix}-task"
 
     @property
     def execution_role(self) -> str:
-        return f"{self.name}-execution"
+        return f"{self.prefix}-execution"
 
     @property
     def harness_execution_role(self) -> str:
-        return f"{self.name}-harness-execution"
+        return f"{self.prefix}-harness-execution"
 
     # Frontend. Bucket names are global, so account and region disambiguate.
     @property
     def web_bucket(self) -> str:
-        return f"{self.name}-web-{self.aws_account}-{self.aws_region}"
+        return f"{self.prefix}-web-{self.aws_account}-{self.aws_region}"
 
     # Starter harness, named per the platform convention
     @property
     def agentcore_project(self) -> str:
-        return self.name.replace("-", "")  # agentcore.json names are alphanumeric
+        return self.prefix.replace("-", "")  # agentcore.json names are alphanumeric
 
     @property
     def harness_stack(self) -> str:
@@ -216,12 +234,23 @@ def _network_errors(network: ExistingNetwork, region: str) -> list[str]:
     return errors
 
 
-def load(path: Path = PROJECT_TOML) -> Config:
+def load(path: Path = PROJECT_TOML, env: str = DEFAULT_ENVIRONMENT) -> Config:
     with open(path, "rb") as f:
         raw = tomllib.load(f)
     project, harness = raw["project"], raw["harness"]
+    if env not in ENVIRONMENTS:
+        raise ValueError(f"environment {env!r} is not one of {', '.join(ENVIRONMENTS)}")
     network = raw.get("network")
+    ecr = raw.get("ecr", {})
     errors = []
+
+    if not isinstance(ecr, dict):
+        errors.append("ecr: must be a table")
+        ecr = {}
+    image_retention_count = ecr.get("image_retention_count", 30)
+    if type(image_retention_count) is not int or image_retention_count < 1:
+        errors.append(f"ecr.image_retention_count {image_retention_count!r}: must be a positive integer")
+        image_retention_count = 30
 
     model_ids = harness["model_ids"]
     if not isinstance(model_ids, list):
@@ -230,17 +259,18 @@ def load(path: Path = PROJECT_TOML) -> Config:
 
     sizing_keys = {f.name for f in fields(Sizing)}
     environments = {}
-    for env, s in raw["environments"].items():
-        if unknown := sorted(set(s) - sizing_keys):
-            errors.append(f"environments.{env}: unknown keys {unknown}; valid: {sorted(sizing_keys)}")
+    for section_name, section in raw["environments"].items():
+        if unknown := sorted(set(section) - sizing_keys):
+            errors.append(f"environments.{section_name}: unknown keys {unknown}; valid: {sorted(sizing_keys)}")
             continue
         try:
-            environments[env] = Sizing(**s)
+            environments[section_name] = Sizing(**section)
         except TypeError as e:
-            errors.append(f"environments.{env}: {e}")
+            errors.append(f"environments.{section_name}: {e}")
 
     config = Config(
         name=project["name"],
+        env=env,
         aws_account=str(project["aws_account"]),
         aws_region=project["aws_region"],
         github_org=project["github_org"],
@@ -251,7 +281,12 @@ def load(path: Path = PROJECT_TOML) -> Config:
         model_ids=tuple(model_ids),
         auth_callback_urls=tuple(raw.get("auth", {}).get("callback_urls", [])),
         environments=environments,
-        existing_network=ExistingNetwork(network.get("vpc_id", ""), dict(network.get("private_subnets", {}))) if network is not None else None,
+        image_retention_count=image_retention_count,
+        existing_network=(
+            ExistingNetwork(network.get("vpc_id", ""), dict(network.get("private_subnets", {})))
+            if network is not None
+            else None
+        ),
     )
 
     if not _NAME.match(config.name):
@@ -263,7 +298,9 @@ def load(path: Path = PROJECT_TOML) -> Config:
     if not _GITHUB.match(config.github_org) or not _GITHUB.match(config.github_repo):
         errors.append("project.github_org / github_repo: letters, digits, '.', '_', '-' only")
     if any(word in config.name for word in _COGNITO_RESERVED):
-        errors.append(f"project.name {config.name!r}: must not contain 'aws', 'amazon' or 'cognito' (Cognito domain rule)")
+        errors.append(
+            f"project.name {config.name!r}: must not contain 'aws', 'amazon' or 'cognito' (Cognito domain rule)"
+        )
     for url in config.auth_callback_urls:
         if not _CALLBACK_URL.match(url):
             errors.append(f"auth.callback_urls {url!r}: use https://..., or http://localhost, with no '*' or '#'")
@@ -277,8 +314,10 @@ def load(path: Path = PROJECT_TOML) -> Config:
         errors.append("harness.endpoint: must be STAGING or PROD for the starter harness")
     if not config.harness_endpoint:
         errors.append("harness.endpoint: required")
-    if not config.environments:
-        errors.append("environments: define at least one")
+    if unknown_envs := sorted(set(config.environments) - set(ENVIRONMENTS)):
+        errors.append(f"environments: {unknown_envs} not allowed; the environments are {', '.join(ENVIRONMENTS)}")
+    if env not in config.environments:
+        errors.append(f"environments.{env}: missing from project.toml")
     for env, size in config.environments.items():
         if size.memory not in _FARGATE_MEMORY.get(size.cpu, ()):
             errors.append(f"environments.{env}: cpu={size.cpu}, memory={size.memory} is not a Fargate combination")

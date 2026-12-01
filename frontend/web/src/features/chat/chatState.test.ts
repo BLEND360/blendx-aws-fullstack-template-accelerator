@@ -35,14 +35,24 @@ test("a tool card between two stretches of text splits them into two messages, i
   );
   expect(state.items.map((i) => i.kind)).toEqual(["user", "assistant", "tool", "assistant"]);
   expect(state.items[1]).toMatchObject({ text: "Let me check. ", complete: true }); // closed when the tool began
-  expect(state.items[2]).toEqual({ kind: "tool", callId: "t1", label: "Checking the time", status: "success", input: { format: "iso" }, result: { time: "now" } });
+  expect(state.items[2]).toEqual({
+    kind: "tool",
+    callId: "t1",
+    label: "Checking the time",
+    status: "success",
+    input: { format: "iso" },
+    result: { time: "now" },
+  });
   expect(state.items[3]).toMatchObject({ text: "It is late.", complete: true });
 });
 
 test("a tool is running from its start until it finishes, and a failure is an error status", () => {
   const started = run(emptyChat(), sent(), ev({ type: "tool_started", callId: "t1", toolId: "x", label: "Doing x" }));
   expect(started.items.at(-1)).toMatchObject({ kind: "tool", status: "running" });
-  const failed = run(started, ev({ type: "tool_finished", callId: "t1", status: "error", result: { code: "tool_failed" } }));
+  const failed = run(
+    started,
+    ev({ type: "tool_finished", callId: "t1", status: "error", result: { code: "tool_failed" } }),
+  );
   expect(failed.items.at(-1)).toMatchObject({ status: "error", result: { code: "tool_failed" } });
 });
 
@@ -75,9 +85,17 @@ test("an event about a tool that never started is ignored, and a repeated start 
 });
 
 test("an error event keeps everything received and records why", () => {
-  const state = run(emptyChat(), sent(), delta("Working"), ev({ type: "error", code: "harness_unavailable", retryable: true, requestId: "rid-1" }));
+  const state = run(
+    emptyChat(),
+    sent(),
+    delta("Working"),
+    ev({ type: "error", code: "harness_unavailable", retryable: true, requestId: "rid-1" }),
+  );
   expect(state.items.at(-1)).toMatchObject({ kind: "assistant", text: "Working", complete: true });
-  expect(state.turn).toEqual({ phase: "failed", failure: { kind: "stream", code: "harness_unavailable", retryable: true, requestId: "rid-1" } });
+  expect(state.turn).toEqual({
+    phase: "failed",
+    failure: { kind: "stream", code: "harness_unavailable", retryable: true, requestId: "rid-1" },
+  });
   expect(state.pendingText).toBe("hello"); // so a retry can send it again
 });
 
@@ -114,7 +132,13 @@ test("retrying leaves the earlier conversation untouched", () => {
     { kind: "user", id: "h1", text: "old question" },
     { kind: "assistant", id: "h2", text: "old answer", complete: true },
   ]);
-  const retried = run(history, sent("new"), delta("x"), { type: "failed", failure: { kind: "interrupted" } }, { type: "retryStarted" });
+  const retried = run(
+    history,
+    sent("new"),
+    delta("x"),
+    { type: "failed", failure: { kind: "interrupted" } },
+    { type: "retryStarted" },
+  );
   expect(retried.items.map((i) => (i.kind === "tool" ? i.callId : i.id))).toEqual(["h1", "h2", "u1"]);
 });
 

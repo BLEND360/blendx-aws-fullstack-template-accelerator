@@ -125,7 +125,9 @@ def test_new_settings_have_defaults_so_existing_deployments_start_unchanged(monk
         monkeypatch.delenv(var, raising=False)
     loaded = config.load_settings()
     assert (loaded.harness_idle_timeout_seconds, loaded.harness_turn_timeout_seconds, loaded.max_tool_rounds) == (
-        300, 900, 8,
+        300,
+        900,
+        8,
     )
 
 

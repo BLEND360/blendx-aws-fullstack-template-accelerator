@@ -62,7 +62,7 @@ def main(argv: list[str] | None = None, *, cfg: config.Config | None = None, ses
     parser.add_argument("--env", required=True, help="the environment in project.toml's [environments] to deploy")
     args = parser.parse_args(argv)
 
-    c = cfg if cfg is not None else load_config()
+    c = cfg if cfg is not None else load_config(args.env)
     session = session or boto3.Session(region_name=c.aws_region)
     c.sizing(args.env)
     if not can_create_network(c, session):

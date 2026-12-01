@@ -47,7 +47,12 @@ function Bubble({ item, streaming }: { item: Extract<ChatItem, { kind: "user" | 
   );
 }
 
-const SUGGESTION_ICONS = [<FileSearchOutlined />, <WarningOutlined />, <ClockCircleOutlined />, <QuestionCircleOutlined />];
+const SUGGESTION_ICONS = [
+  <FileSearchOutlined />,
+  <WarningOutlined />,
+  <ClockCircleOutlined />,
+  <QuestionCircleOutlined />,
+];
 
 function Welcome({ onPick }: { onPick: (text: string) => void }) {
   return (
@@ -71,7 +76,15 @@ function Welcome({ onPick }: { onPick: (text: string) => void }) {
   );
 }
 
-function Failure({ failure, retry, startNew }: { failure: TurnFailure; retry: () => void; startNew: () => void }): ReactNode {
+function Failure({
+  failure,
+  retry,
+  startNew,
+}: {
+  failure: TurnFailure;
+  retry: () => void;
+  startNew: () => void;
+}): ReactNode {
   switch (failure.kind) {
     case "api":
       return <ApiErrorAlert error={failure.error} onRetry={retry} />;
@@ -86,9 +99,23 @@ function Failure({ failure, retry, startNew }: { failure: TurnFailure; retry: ()
         />
       );
     case "interrupted":
-      return <Alert type="error" showIcon title={messages.chatInterrupted} action={<Button onClick={retry}>{messages.retry}</Button>} />;
+      return (
+        <Alert
+          type="error"
+          showIcon
+          title={messages.chatInterrupted}
+          action={<Button onClick={retry}>{messages.retry}</Button>}
+        />
+      );
     case "sessionGone":
-      return <Alert type="warning" showIcon title={messages.chatSessionGone} action={<Button onClick={startNew}>{messages.chatStartNew}</Button>} />;
+      return (
+        <Alert
+          type="warning"
+          showIcon
+          title={messages.chatSessionGone}
+          action={<Button onClick={startNew}>{messages.chatStartNew}</Button>}
+        />
+      );
   }
 }
 
@@ -142,7 +169,9 @@ function Conversation(props: { sessionId: string; history: ChatItem[]; forget: (
               </span>
             </div>
           )}
-          {state.turn.phase === "failed" && <Failure failure={state.turn.failure} retry={retry} startNew={props.startNew} />}
+          {state.turn.phase === "failed" && (
+            <Failure failure={state.turn.failure} retry={retry} startNew={props.startNew} />
+          )}
           <div ref={bottom} className="chat-bottom" />
         </div>
       </div>
@@ -172,7 +201,9 @@ export function ChatPage({ replayMode }: ChatPageProps) {
           <p className="page-sub">{messages.chatSubtitle}</p>
         </div>
         <div className="chat-actions">
-          <span className={`status-pill${replayMode ? " status-pill--demo" : ""}`}>{replayMode ? messages.chatDemo : messages.chatLive}</span>
+          <span className={`status-pill${replayMode ? " status-pill--demo" : ""}`}>
+            {replayMode ? messages.chatDemo : messages.chatLive}
+          </span>
           <Button icon={<PlusOutlined aria-hidden />} onClick={startNew}>
             {messages.chatNewConversation}
           </Button>
@@ -182,7 +213,13 @@ export function ChatPage({ replayMode }: ChatPageProps) {
       {state.status === "error" && <ApiErrorAlert error={state.error} onRetry={reload} forceRetry />}
       <div className="chat-canvas">
         {state.status === "ready" ? (
-          <Conversation key={state.sessionId} sessionId={state.sessionId} history={state.history} forget={forget} startNew={startNew} />
+          <Conversation
+            key={state.sessionId}
+            sessionId={state.sessionId}
+            history={state.history}
+            forget={forget}
+            startNew={startNew}
+          />
         ) : (
           <>
             <div className="chat-scroll">{state.status === "loading" && <LoadingIndicator />}</div>

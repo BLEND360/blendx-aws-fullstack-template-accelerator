@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends
+
 from app.core.camel import CamelModel
 from app.core.config import settings
 from app.routers.dependencies import User, current_user
@@ -21,4 +22,6 @@ class ClientConfiguration(CamelModel):
 @router.get("/api/v1/configuration", response_model=ClientConfiguration)
 def client_configuration(_user: User = Depends(current_user)) -> ClientConfiguration:
     models = settings.allowed_model_ids
-    return ClientConfiguration(allowed_model_ids=models, default_model_id=models[0], replay_mode=settings.replay_enabled)
+    return ClientConfiguration(
+        allowed_model_ids=models, default_model_id=models[0], replay_mode=settings.replay_enabled
+    )

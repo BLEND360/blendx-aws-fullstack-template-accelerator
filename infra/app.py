@@ -1,6 +1,8 @@
 import aws_cdk as cdk
+from aws_cdk import aws_ec2 as ec2
 
 import config
+from config import ExistingNetwork
 from definitions.app import app_specs
 from definitions.auth import auth_specs
 from definitions.network import network_specs
@@ -19,6 +21,7 @@ def build(app: cdk.App, c: config.Config) -> None:
     # Identity for finding this template's resources in an account, whatever project name they were deployed with.
     cdk.Tags.of(app).add("blendx:template", "accelerator")
     cdk.Tags.of(app).add("blendx:project", c.name)
+    cdk.Tags.of(app).add("blendx:environment", c.env)
 
     RolesStack(app, c.roles_stack, specs=role_specs(c), env=env)
     AuthStack(app, c.auth_stack, specs=auth_specs(c), env=env)
@@ -31,6 +34,7 @@ def build(app: cdk.App, c: config.Config) -> None:
         return
     inputs = DeployInputs.from_context(c, app.node.try_get_context)
 
+    vpc: ec2.IVpc | ExistingNetwork
     if c.existing_network:
         vpc = c.existing_network  # nothing is created: the app stack imports it
     else:
@@ -43,5 +47,5 @@ def build(app: cdk.App, c: config.Config) -> None:
 
 if __name__ == "__main__":
     app = cdk.App()
-    build(app, config.load())
+    build(app, config.load(env=app.node.try_get_context("env") or config.DEFAULT_ENVIRONMENT))
     app.synth()
