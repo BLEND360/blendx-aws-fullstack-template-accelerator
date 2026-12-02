@@ -19,9 +19,13 @@ function api(routes: Record<string, Route>) {
     return Promise.resolve(route ? route() : apiError(404, "not_found", "Not found."));
   });
 }
-const posts = () => fetchMock.mock.calls.filter(([url, init]) => init?.method === "POST" && String(url).endsWith("/messages"));
+const posts = () =>
+  fetchMock.mock.calls.filter(([url, init]) => init?.method === "POST" && String(url).endsWith("/messages"));
 
-const CREATE = { "POST /api/v1/sessions": () => json(201, { id: "s1" }), "GET /api/v1/sessions/s1/messages": () => json(200, { messages: [] }) };
+const CREATE = {
+  "POST /api/v1/sessions": () => json(201, { id: "s1" }),
+  "GET /api/v1/sessions/s1/messages": () => json(200, { messages: [] }),
+};
 const TURN = "POST /api/v1/sessions/s1/messages";
 
 function show(replayMode = false) {
@@ -62,7 +66,9 @@ describe("opening the conversation", () => {
   test("a new conversation is empty and invites the first message", async () => {
     api(CREATE);
     show();
-    expect(await screen.findByText("Ask about projects, items, insights or workspace information.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Ask about projects, items, insights or workspace information."),
+    ).toBeInTheDocument();
     expect(localStorage.getItem("chat.sessionId")).toBe("s1");
   });
 
@@ -92,33 +98,46 @@ describe("opening the conversation", () => {
     localStorage.setItem("chat.sessionId", "stale");
     api({ "GET /api/v1/sessions/stale/messages": () => apiError(404, "not_found", "Session not found."), ...CREATE });
     show();
-    expect(await screen.findByText("Ask about projects, items, insights or workspace information.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Ask about projects, items, insights or workspace information."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(localStorage.getItem("chat.sessionId")).toBe("s1");
   });
 
   test("a failure to open shows the error with its request id and retry works", async () => {
     let calls = 0;
-    api({ ...CREATE, "POST /api/v1/sessions": () => (++calls === 1 ? apiError(503, "data_unavailable", "The data store is down.", true, "rid-open") : json(201, { id: "s1" })) });
+    api({
+      ...CREATE,
+      "POST /api/v1/sessions": () =>
+        ++calls === 1
+          ? apiError(503, "data_unavailable", "The data store is down.", true, "rid-open")
+          : json(201, { id: "s1" }),
+    });
     show();
     expect(await screen.findByText("The data store is down.")).toBeInTheDocument();
     expect(screen.getByText("Request ID: rid-open")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Ask about projects, items, insights or workspace information.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Ask about projects, items, insights or workspace information."),
+    ).toBeInTheDocument();
   });
 
   test("new conversation leaves the old one behind and remembers the new", async () => {
     localStorage.setItem("chat.sessionId", "s1");
     let created = 0;
     api({
-      "GET /api/v1/sessions/s1/messages": () => json(200, { messages: [{ role: "user", text: "old talk", createdAt: "t" }] }),
+      "GET /api/v1/sessions/s1/messages": () =>
+        json(200, { messages: [{ role: "user", text: "old talk", createdAt: "t" }] }),
       "POST /api/v1/sessions": () => json(201, { id: `n${++created}` }),
       "GET /api/v1/sessions/n1/messages": () => json(200, { messages: [] }),
     });
     show();
     await screen.findByText("old talk");
     await userEvent.click(screen.getByRole("button", { name: "New conversation" }));
-    expect(await screen.findByText("Ask about projects, items, insights or workspace information.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Ask about projects, items, insights or workspace information."),
+    ).toBeInTheDocument();
     expect(screen.queryByText("old talk")).not.toBeInTheDocument();
     expect(localStorage.getItem("chat.sessionId")).toBe("n1");
   });
@@ -280,7 +299,10 @@ describe("when a turn fails", () => {
     let calls = 0;
     api({
       ...CREATE,
-      [TURN]: () => (++calls === 1 ? apiError(503, "harness_unavailable", "The assistant is down.", true) : streamResponse([sseBlock("delta", { text: "back" }), sseBlock("done", {})])),
+      [TURN]: () =>
+        ++calls === 1
+          ? apiError(503, "harness_unavailable", "The assistant is down.", true)
+          : streamResponse([sseBlock("delta", { text: "back" }), sseBlock("done", {})]),
     });
     show();
     await screen.findByText("Ask about projects, items, insights or workspace information.");
@@ -289,7 +311,10 @@ describe("when a turn fails", () => {
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await within(log()).findByText("back")).toBeInTheDocument();
     expect(within(log()).getAllByText("same question")).toHaveLength(1);
-    expect(posts().map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ text: "same question" }, { text: "same question" }]);
+    expect(posts().map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+      { text: "same question" },
+      { text: "same question" },
+    ]);
     expect(screen.queryByText("The assistant is down.")).not.toBeInTheDocument();
   });
 
@@ -302,9 +327,14 @@ describe("when a turn fails", () => {
     expect(localStorage.getItem("chat.sessionId")).toBeNull();
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
 
-    api({ "POST /api/v1/sessions": () => json(201, { id: "s2" }), "GET /api/v1/sessions/s2/messages": () => json(200, { messages: [] }) });
+    api({
+      "POST /api/v1/sessions": () => json(201, { id: "s2" }),
+      "GET /api/v1/sessions/s2/messages": () => json(200, { messages: [] }),
+    });
     await userEvent.click(screen.getByRole("button", { name: "Start a new conversation" }));
-    expect(await screen.findByText("Ask about projects, items, insights or workspace information.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Ask about projects, items, insights or workspace information."),
+    ).toBeInTheDocument();
     expect(localStorage.getItem("chat.sessionId")).toBe("s2");
   });
 
@@ -337,7 +367,11 @@ describe("when a turn fails", () => {
   });
 
   test("an error that is not retryable offers no retry", async () => {
-    api({ ...CREATE, [TURN]: () => streamResponse([sseBlock("error", { code: "harness_misconfigured", retryable: false, requestId: "r" })]) });
+    api({
+      ...CREATE,
+      [TURN]: () =>
+        streamResponse([sseBlock("error", { code: "harness_misconfigured", retryable: false, requestId: "r" })]),
+    });
     show();
     await screen.findByText("Ask about projects, items, insights or workspace information.");
     await send("hi");
@@ -346,7 +380,13 @@ describe("when a turn fails", () => {
   });
 
   test("a code the page does not know gets the default sentence and never shows the code", async () => {
-    api({ ...CREATE, [TURN]: () => streamResponse([sseBlock("error", { code: "arn:aws:iam::123456789012:role/secret", retryable: false, requestId: null })]) });
+    api({
+      ...CREATE,
+      [TURN]: () =>
+        streamResponse([
+          sseBlock("error", { code: "arn:aws:iam::123456789012:role/secret", retryable: false, requestId: null }),
+        ]),
+    });
     show();
     await screen.findByText("Ask about projects, items, insights or workspace information.");
     await send("hi");

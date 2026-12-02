@@ -28,7 +28,12 @@ def render(c: Config) -> dict[str, dict | list]:
             "name": c.agentcore_project,
             "version": 1,
             "managedBy": "CDK",
-            "tags": {"agentcore:created-by": "agentcore-cli", "agentcore:project-name": c.name, "blendx:project": c.name, **ACCELERATOR_TAGS},
+            "tags": {
+                "agentcore:created-by": "agentcore-cli",
+                "agentcore:project-name": c.name,
+                "blendx:project": c.name,
+                **ACCELERATOR_TAGS,
+            },
             "runtimes": [],
             "memories": [],
             "knowledgeBases": [],

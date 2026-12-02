@@ -28,7 +28,10 @@ def test_the_example_tool_is_registered_and_runs():
     assert builtin.registry.label("current_time")
 
 
-@pytest.mark.parametrize("raw,expected", [({}, NOW.isoformat()), ({"format": "iso"}, NOW.isoformat()), ({"format": "unix"}, int(NOW.timestamp()))])
+@pytest.mark.parametrize(
+    "raw,expected",
+    [({}, NOW.isoformat()), ({"format": "iso"}, NOW.isoformat()), ({"format": "unix"}, int(NOW.timestamp()))],
+)
 def test_current_time_with_a_fixed_clock(raw, expected):
     registry = ToolRegistry(
         [Tool("current_time", "x", "x", builtin.CurrentTimeInput, builtin.make_current_time(lambda: NOW))]

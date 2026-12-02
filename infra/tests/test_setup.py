@@ -25,9 +25,7 @@ def clone(tmp_path):
 
 
 def run(clone):
-    return subprocess.run(
-        [sys.executable, "scripts/setup.py"], cwd=clone, capture_output=True, text=True
-    )
+    return subprocess.run([sys.executable, "scripts/setup.py"], cwd=clone, capture_output=True, text=True)
 
 
 def test_writes_env_files_and_removes_itself(clone):

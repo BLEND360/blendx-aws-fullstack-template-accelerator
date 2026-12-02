@@ -6,7 +6,8 @@ import { useConversation } from "./useConversation";
 const fetchMock = vi.fn<typeof fetch>();
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-const notFound = () => json(404, { error: { code: "not_found", message: "Session not found.", retryable: false, requestId: "r" } });
+const notFound = () =>
+  json(404, { error: { code: "not_found", message: "Session not found.", retryable: false, requestId: "r" } });
 const calls = () => fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? "GET"} ${String(url)}`);
 
 beforeEach(() => {
@@ -58,7 +59,9 @@ test("a remembered conversation that no longer exists is forgotten and replaced,
 
 test("a failure to create is an error with its request id, and reload tries again", async () => {
   fetchMock
-    .mockResolvedValueOnce(json(503, { error: { code: "data_unavailable", message: "Down.", retryable: true, requestId: "rid-503" } }))
+    .mockResolvedValueOnce(
+      json(503, { error: { code: "data_unavailable", message: "Down.", retryable: true, requestId: "rid-503" } }),
+    )
     .mockResolvedValueOnce(json(201, { id: "ok" }));
   const { result } = renderHook(() => useConversation());
   await waitFor(() => expect(result.current.state.status).toBe("error"));

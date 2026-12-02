@@ -3,8 +3,8 @@
 import pytest
 
 from app.core.errors import InvalidTokenError, UnavailableError
-from app.services.auth import AuthService
 from app.core.models import Identity, SessionClaims
+from app.services.auth import AuthService
 
 
 class FakeVerifier:

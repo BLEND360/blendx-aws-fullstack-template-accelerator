@@ -64,6 +64,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const oidcUser = await getUserManager().signinRedirectCallback(callbackUrl);
         if (!oidcUser.id_token) throw new Error("no id token");
         const { access_token, user } = await loginWithIdToken(oidcUser.id_token);
+        // The app's own session credential is the only token kept. Dropping oidc-client-ts's copy
+        // (Cognito id/access/refresh tokens, in sessionStorage) leaves nothing for page script to read.
+        await getUserManager().removeUser();
         session.setToken(access_token);
         setState({ status: "authenticated", user });
         navigate(safeReturnTo(field(oidcUser.state, "returnTo")), { replace: true });

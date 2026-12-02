@@ -44,7 +44,9 @@ class World:
         self.auth_deploy_error: Exception | None = None
         self.image_id, self.layers = IMAGE_ID, list(LAYERS)
         self.running_tag = "c" * 40 + "-1"
-        self.docker_configs: list[tuple] = []  # (command, config dir, config.json text) for each docker call given its own config
+        self.docker_configs: list[tuple] = (
+            []
+        )  # (command, config dir, config.json text) for each docker call given its own config
         self.events: list[tuple] = []  # ("cdk", ...), ("run", ...), ("invalidate", ...), ("put", key), ("delete", key)
 
     # --- boto3 ---
@@ -68,8 +70,16 @@ class World:
                 if StackName not in world.stacks:
                     raise missing("ValidationError", f"Stack with id {StackName} does not exist")
                 outputs = {
-                    c.auth_stack: {"UserPoolId": "eu-west-1_AbCdEf", "AppClientId": "1example23456789", "Domain": "x.auth.eu-west-1.amazoncognito.com"},
-                    c.app_stack: {"AppPublicUrl": CLOUDFRONT, "AppDistributionId": "E123ABC", "AppSpaBucket": c.web_bucket},
+                    c.auth_stack: {
+                        "UserPoolId": "eu-west-1_AbCdEf",
+                        "AppClientId": "1example23456789",
+                        "Domain": "x.auth.eu-west-1.amazoncognito.com",
+                    },
+                    c.app_stack: {
+                        "AppPublicUrl": CLOUDFRONT,
+                        "AppDistributionId": "E123ABC",
+                        "AppSpaBucket": c.web_bucket,
+                    },
                 }.get(StackName, {})
                 return {"Stacks": [{"Outputs": [{"OutputKey": k, "OutputValue": v} for k, v in outputs.items()]}]}
 
@@ -80,7 +90,9 @@ class World:
 
         class Ec2:
             def describe_managed_prefix_lists(self, Filters):
-                assert Filters == [{"Name": "prefix-list-name", "Values": ["com.amazonaws.global.cloudfront.origin-facing"]}]
+                assert Filters == [
+                    {"Name": "prefix-list-name", "Values": ["com.amazonaws.global.cloudfront.origin-facing"]}
+                ]
                 return {"PrefixLists": [{"PrefixListId": world.prefix_list}] if world.prefix_list else []}
 
         return Ec2()
@@ -98,6 +110,23 @@ class World:
                 if not world.tag_in_ecr:
                     raise missing("ImageNotFoundException")
                 return {"imageDetails": [{}]}
+
+            def batch_get_image(self, repositoryName, imageIds):
+                # The running tag exists with a manifest; the active tag does not exist yet.
+                wanted = {i["imageTag"] for i in imageIds}
+                if world.running_tag is not None and world.running_tag in wanted:
+                    return {
+                        "images": [
+                            {
+                                "imageId": {"imageTag": world.running_tag, "imageDigest": f"sha:{world.running_tag}"},
+                                "imageManifest": "{}",
+                            }
+                        ]
+                    }
+                return {"images": []}
+
+            def put_image(self, repositoryName, imageManifest, imageTag, **_):
+                world.events.append(("ecr-active", imageTag))
 
             def get_authorization_token(self):
                 token = base64.b64encode(b"AWS:s3cr3t-password").decode()
@@ -151,7 +180,14 @@ class World:
     def _ecs(self):
         world, c = self, self.c
 
+        class Waiter:
+            def wait(self, **_):  # the service is always stable in these tests
+                return None
+
         class Ecs:
+            def get_waiter(self, _name):
+                return Waiter()
+
             def describe_services(self, cluster, services):
                 assert cluster == c.cluster and services == [c.service]
                 if world.running_tag is None:
@@ -165,12 +201,14 @@ class World:
         return Ecs()
 
     # --- scripts/deploy_app.py's seams ---
-    def cdk(self, *args):
+    def cdk(self, _config, *args):
         self.events.append(("cdk", *args))
         if args[0] == "deploy" and self.c.auth_stack in args:
             if self.auth_deploy_error:
                 raise self.auth_deploy_error
-            self.live_callbacks = list(tomllib.loads(self.toml_path.read_text(encoding="utf-8")).get("auth", {}).get("callback_urls", []))
+            self.live_callbacks = list(
+                tomllib.loads(self.toml_path.read_text(encoding="utf-8")).get("auth", {}).get("callback_urls", [])
+            )
         if args[0] == "deploy" and self.c.app_stack in args:
             self.stacks |= {self.c.app_stack}
             self.repo = True  # the app stack creates the repository
@@ -179,7 +217,17 @@ class World:
         self.events.append(("run", cmd, env))
         if env and "DOCKER_CONFIG" in env:  # what docker would read, captured while it exists
             directory = Path(env["DOCKER_CONFIG"])
-            self.docker_configs.append((cmd, directory, (directory / "config.json").read_text(encoding="utf-8") if (directory / "config.json").exists() else None))
+            self.docker_configs.append(
+                (
+                    cmd,
+                    directory,
+                    (
+                        (directory / "config.json").read_text(encoding="utf-8")
+                        if (directory / "config.json").exists()
+                        else None
+                    ),
+                )
+            )
         if cmd[:2] == ("docker", "build"):
             return self.image_id + "\n"
         if cmd[:3] == ("docker", "image", "inspect"):
@@ -213,7 +261,9 @@ def arrange(deploy_app, monkeypatch, tmp_path, *, toml: str = VALID, **world_opt
     world.toml_path = path
     monkeypatch.setattr(deploy_app, "PROJECT_TOML", path)
     monkeypatch.setattr(deploy_app.shutil, "which", lambda tool: f"/usr/bin/{tool}")
-    monkeypatch.setattr(deploy_app.boto3, "Session", lambda **_: type("S", (), {"client": lambda self, name: world.client(name)})())
+    monkeypatch.setattr(
+        deploy_app.boto3, "Session", lambda **_: type("S", (), {"client": lambda self, name: world.client(name)})()
+    )
     monkeypatch.setattr(deploy_app, "cdk", world.cdk)
     monkeypatch.setattr(deploy_app, "run", world.run)
     monkeypatch.setattr(deploy_app.harness_resolve, "resolve", lambda *_: (HARNESS, MEMORY))
@@ -221,7 +271,15 @@ def arrange(deploy_app, monkeypatch, tmp_path, *, toml: str = VALID, **world_opt
     monkeypatch.setattr(deploy_app, "WEB", tmp_path / "web")
     (tmp_path / "web" / "node_modules").mkdir(parents=True)
     # "zz/late.js" sorts after "index.html": only the explicit rule, not alphabetical order, puts the page last.
-    build(tmp_path / "web", {"index.html": "<html>v1</html>", "assets/app-1a2b3c.js": "console.log(1)", "assets/app-1a2b3c.css": "body{}", "zz/late.js": "1"})
+    build(
+        tmp_path / "web",
+        {
+            "index.html": "<html>v1</html>",
+            "assets/app-1a2b3c.js": "console.log(1)",
+            "assets/app-1a2b3c.css": "body{}",
+            "zz/late.js": "1",
+        },
+    )
     return c, world, path
 
 
@@ -237,7 +295,7 @@ def build(web: Path, files: dict[str, str]) -> None:
 
 
 def go(deploy_app, *args):
-    return deploy_app.main(["--env", "dev", *args])
+    return deploy_app.main(["--env", "staging", *args])
 
 
 # ------------------------------------------------------------------ validations and inputs
@@ -249,15 +307,19 @@ def test_the_environment_is_a_required_argument(deploy_app):
     assert stop.value.code == 2
 
 
-def test_an_unknown_environment_stops_before_anything_is_created_and_lists_the_valid_ones(deploy_app, monkeypatch, tmp_path, capsys):
+def test_an_unknown_environment_stops_before_anything_is_created_and_lists_the_valid_ones(
+    deploy_app, monkeypatch, tmp_path, capsys
+):
     c, world, _ = arrange(deploy_app, monkeypatch, tmp_path)
     assert deploy_app.main(["--env", "qa"]) == 1
     error = capsys.readouterr().err
-    assert "'qa'" in error and "valid: dev" in error
+    assert "'qa'" in error and "one of staging, production" in error
     assert world.events == []
 
 
-def test_credentials_for_another_account_stop_the_script_with_the_usual_message(deploy_app, monkeypatch, tmp_path, capsys):
+def test_credentials_for_another_account_stop_the_script_with_the_usual_message(
+    deploy_app, monkeypatch, tmp_path, capsys
+):
     c, world, _ = arrange(deploy_app, monkeypatch, tmp_path)
     world.account = "999999999999"
     assert go(deploy_app) == 1
@@ -266,8 +328,13 @@ def test_credentials_for_another_account_stop_the_script_with_the_usual_message(
     assert world.cdk_calls() == []
 
 
-@pytest.mark.parametrize("which,script", [("roles_stack", "bootstrap.py"), ("data_stack", "deploy_data.py"), ("auth_stack", "deploy_auth.py")])
-def test_a_missing_prerequisite_stack_is_named_with_the_script_that_deploys_it(deploy_app, monkeypatch, tmp_path, capsys, which, script):
+@pytest.mark.parametrize(
+    "which,script",
+    [("roles_stack", "bootstrap.py"), ("data_stack", "deploy_data.py"), ("auth_stack", "deploy_auth.py")],
+)
+def test_a_missing_prerequisite_stack_is_named_with_the_script_that_deploys_it(
+    deploy_app, monkeypatch, tmp_path, capsys, which, script
+):
     c, world, _ = arrange(deploy_app, monkeypatch, tmp_path)
     world.stacks.discard(getattr(c, which))
     assert go(deploy_app) == 1
@@ -289,7 +356,12 @@ def test_an_unresolvable_harness_stops_before_anything_is_created(deploy_app, mo
 
 
 def test_a_vpc_that_cannot_host_the_app_stops_before_anything_is_created(deploy_app, monkeypatch, tmp_path, capsys):
-    c, world, _ = arrange(deploy_app, monkeypatch, tmp_path, toml=VALID + f'\n[network]\nvpc_id = "vpc-0123abcd"\nprivate_subnets = {SUBNETS}\n')
+    c, world, _ = arrange(
+        deploy_app,
+        monkeypatch,
+        tmp_path,
+        toml=VALID + f'\n[network]\nvpc_id = "vpc-0123abcd"\nprivate_subnets = {SUBNETS}\n',
+    )
 
     def fail(*_):
         raise deploy_app.network_check.NetworkCheckError("Subnet subnet-0a1b2c3d has no route to the Internet")
@@ -307,7 +379,9 @@ def test_the_vpc_is_checked_before_the_first_deployment(deploy_app, monkeypatch,
 
 
 @pytest.mark.parametrize("tool", ["docker", "npm"])
-def test_a_missing_local_tool_stops_the_script_before_anything_is_created(deploy_app, monkeypatch, tmp_path, capsys, tool):
+def test_a_missing_local_tool_stops_the_script_before_anything_is_created(
+    deploy_app, monkeypatch, tmp_path, capsys, tool
+):
     c, world, _ = arrange(deploy_app, monkeypatch, tmp_path)
     monkeypatch.setattr(deploy_app.shutil, "which", lambda name: None if name == tool else f"/usr/bin/{name}")
     assert go(deploy_app) == 1
@@ -336,7 +410,8 @@ def test_the_first_run_deploys_without_an_image_then_pushes_one_then_deploys_wit
     steps = [
         "deploy app" if e[0] == "cdk" else e[1][:2]
         for e in world.events
-        if (e[0] == "cdk" and c.app_stack in e) or (e[0] == "run" and e[1][:2] in (("docker", "build"), ("docker", "push")))
+        if (e[0] == "cdk" and c.app_stack in e)
+        or (e[0] == "run" and e[1][:2] in (("docker", "build"), ("docker", "push")))
     ]
     assert steps == ["deploy app", ("docker", "build"), ("docker", "push"), "deploy app"]
     first, second = [c_ for c_ in world.cdk_calls() if c_[0] == "deploy" and c.app_stack in c_]
@@ -453,8 +528,13 @@ def test_the_deployment_carries_what_was_resolved_and_names_both_stacks(deploy_a
     (call,) = [c_ for c_ in world.cdk_calls() if c.app_stack in c_]
     assert {c.network_stack, c.app_stack} <= set(call) and "--exclusively" in call
     assert context(call) == {
-        "env": "dev", "harness_arn": HARNESS, "memory_arn": MEMORY, "user_pool_id": "eu-west-1_AbCdEf",
-        "app_client_id": "1example23456789", "cloudfront_prefix_list": "pl-4fa04526", "image_tag": TAG,
+        "env": "staging",
+        "harness_arn": HARNESS,
+        "memory_arn": MEMORY,
+        "user_pool_id": "eu-west-1_AbCdEf",
+        "app_client_id": "1example23456789",
+        "cloudfront_prefix_list": "pl-4fa04526",
+        "image_tag": TAG,
     }
 
 
@@ -514,12 +594,22 @@ def test_a_file_that_is_no_longer_part_of_the_site_is_deleted(deploy_app, monkey
     assert ("delete", "assets/old-9z9z.js") in world.events
 
 
-def test_a_rebuild_with_identical_content_uploads_nothing_even_though_every_file_is_new(deploy_app, monkeypatch, tmp_path):
+def test_a_rebuild_with_identical_content_uploads_nothing_even_though_every_file_is_new(
+    deploy_app, monkeypatch, tmp_path
+):
     c, world, _ = arrange(deploy_app, monkeypatch, tmp_path)
     go(deploy_app)
     world.events.clear()
     web = tmp_path / "web"
-    build(web, {"index.html": "<html>v1</html>", "assets/app-1a2b3c.js": "console.log(1)", "assets/app-1a2b3c.css": "body{}", "zz/late.js": "1"})
+    build(
+        web,
+        {
+            "index.html": "<html>v1</html>",
+            "assets/app-1a2b3c.js": "console.log(1)",
+            "assets/app-1a2b3c.css": "body{}",
+            "zz/late.js": "1",
+        },
+    )
     assert go(deploy_app) == 0
     assert [e for e in world.events if e[0] in ("put", "delete", "invalidate")] == []
 
@@ -529,22 +619,37 @@ def test_a_changed_bundle_invalidates_the_cache_and_an_unchanged_one_does_not(de
     go(deploy_app)
     assert [e for e in world.events if e[0] == "invalidate"] == [("invalidate", "E123ABC", ("/*",))]
     world.events.clear()
-    build(tmp_path / "web", {"index.html": "<html>v2</html>", "assets/app-1a2b3c.js": "console.log(1)", "assets/app-1a2b3c.css": "body{}", "zz/late.js": "1"})
+    build(
+        tmp_path / "web",
+        {
+            "index.html": "<html>v2</html>",
+            "assets/app-1a2b3c.js": "console.log(1)",
+            "assets/app-1a2b3c.css": "body{}",
+            "zz/late.js": "1",
+        },
+    )
     go(deploy_app)
-    assert [e[0] for e in world.events if e[0] in ("put", "invalidate")] == ["put", "invalidate"]  # only the page changed
+    assert [e[0] for e in world.events if e[0] in ("put", "invalidate")] == [
+        "put",
+        "invalidate",
+    ]  # only the page changed
     world.events.clear()
     go(deploy_app)
     assert [e for e in world.events if e[0] == "invalidate"] == []
 
 
-def test_a_cache_that_could_not_be_cleared_is_cleared_by_running_again_with_the_flag(deploy_app, monkeypatch, tmp_path, capsys):
+def test_a_cache_that_could_not_be_cleared_is_cleared_by_running_again_with_the_flag(
+    deploy_app, monkeypatch, tmp_path, capsys
+):
     c, world, _ = arrange(deploy_app, monkeypatch, tmp_path)
     world.invalidation_error = missing("AccessDenied")
     assert go(deploy_app) == 1
     assert "--invalidate" in capsys.readouterr().err
     world.invalidation_error = None
     world.events.clear()
-    assert go(deploy_app) == 0 and [e for e in world.events if e[0] == "invalidate"] == []  # nothing changed, so nothing is retried...
+    assert (
+        go(deploy_app) == 0 and [e for e in world.events if e[0] == "invalidate"] == []
+    )  # nothing changed, so nothing is retried...
     assert go(deploy_app, "--invalidate") == 0  # ...which is why the flag exists
     assert [e for e in world.events if e[0] == "invalidate"] == [("invalidate", "E123ABC", ("/*",))]
 
@@ -574,7 +679,9 @@ def test_a_second_run_changes_neither_project_toml_nor_auth(deploy_app, monkeypa
     assert [e for e in world.events if e[0] in ("invalidate", "put", "delete")] == []
 
 
-def test_if_auth_failed_after_project_toml_was_edited_the_next_run_still_redeploys_it(deploy_app, monkeypatch, tmp_path):
+def test_if_auth_failed_after_project_toml_was_edited_the_next_run_still_redeploys_it(
+    deploy_app, monkeypatch, tmp_path
+):
     c, world, path = arrange(deploy_app, monkeypatch, tmp_path)
     world.auth_deploy_error = subprocess.CalledProcessError(1, ["cdk", "deploy"])
     assert go(deploy_app) == 1
@@ -585,7 +692,9 @@ def test_if_auth_failed_after_project_toml_was_edited_the_next_run_still_redeplo
     assert len(auth_deploys(world)) == 1 and world.live_callbacks == [f"{CLOUDFRONT}/"]
 
 
-def test_a_project_toml_it_cannot_edit_stops_with_the_line_to_add_and_leaves_auth_alone(deploy_app, monkeypatch, tmp_path, capsys):
+def test_a_project_toml_it_cannot_edit_stops_with_the_line_to_add_and_leaves_auth_alone(
+    deploy_app, monkeypatch, tmp_path, capsys
+):
     toml = VALID + '\n[auth]\ncallback_urls = ["https://app.example.com/"]  # see [x]\n'
     c, world, path = arrange(deploy_app, monkeypatch, tmp_path, toml=toml)
     assert go(deploy_app) == 1
@@ -609,9 +718,22 @@ def test_the_return_address_is_added_after_the_site_is_published(deploy_app, mon
     assert last_cdk > last_upload
 
 
-@pytest.mark.parametrize("key,expected", [("a.js", "text/javascript"), ("a.mjs", "text/javascript"), ("a.css", "text/css"), ("f.woff2", "font/woff2"), ("a.js.map", "application/json"), ("i.html", "text/html"), ("x.unknown", "application/octet-stream")])
+@pytest.mark.parametrize(
+    "key,expected",
+    [
+        ("a.js", "text/javascript"),
+        ("a.mjs", "text/javascript"),
+        ("a.css", "text/css"),
+        ("f.woff2", "font/woff2"),
+        ("a.js.map", "application/json"),
+        ("i.html", "text/html"),
+        ("x.unknown", "application/octet-stream"),
+    ],
+)
 def test_content_types_do_not_depend_on_the_machines_registry(deploy_app, monkeypatch, key, expected):
-    monkeypatch.setattr(deploy_app.mimetypes, "guess_type", lambda _: ("text/plain", None))  # a Windows registry gone wrong
+    monkeypatch.setattr(
+        deploy_app.mimetypes, "guess_type", lambda _: ("text/plain", None)
+    )  # a Windows registry gone wrong
     assert deploy_app.content_type(key) == (expected if key not in ("i.html", "x.unknown") else "text/plain")
 
 
@@ -621,7 +743,9 @@ def tag_of(world: World, deploy_app, monkeypatch, tmp_path) -> str:
     return context(deploy)["image_tag"]
 
 
-def test_a_rebuild_of_the_same_code_gets_the_same_tag_even_though_the_image_id_changes(deploy_app, monkeypatch, tmp_path):
+def test_a_rebuild_of_the_same_code_gets_the_same_tag_even_though_the_image_id_changes(
+    deploy_app, monkeypatch, tmp_path
+):
     """BuildKit stamps every image with its build time, so the id differs on every build (seen on the first real
     deployment: a repeat run redeployed the service). The layers are what stays the same."""
     c, world, _ = arrange(deploy_app, monkeypatch, tmp_path)
@@ -637,3 +761,10 @@ def test_changed_code_gets_a_new_tag(deploy_app, monkeypatch, tmp_path):
     world.events.clear()
     world.layers = [*LAYERS, "sha256:" + "c" * 64]
     assert tag_of(world, deploy_app, monkeypatch, tmp_path) != first
+
+
+def test_the_image_that_ecs_runs_is_protected_under_the_active_tag_after_the_stack(deploy_app, monkeypatch, tmp_path):
+    c, world, _ = arrange(deploy_app, monkeypatch, tmp_path)
+
+    assert go(deploy_app, "--step", "stack", "--keep-image") == 0
+    assert ("ecr-active", "active") in world.events

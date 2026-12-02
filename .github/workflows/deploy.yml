@@ -2,24 +2,40 @@ name: Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [develop, main]  # develop deploys to staging, main to production
   workflow_dispatch:
     inputs:
       environment:
         description: GitHub Environment to deploy
         type: choice
         required: true
-        default: dev
-        options: [dev, prod]
+        default: staging
+        options: [staging, production]
 
 permissions:
   contents: read
 
-concurrency:
-  group: deploy-${{ inputs.environment || 'dev' }}
-  cancel-in-progress: false
-
 jobs:
+  # The environment this run deploys to: the dispatch input, else the branch.
+  target:
+    runs-on: ubuntu-latest
+    outputs:
+      env: ${{ steps.pick.outputs.env }}
+    steps:
+      - id: pick
+        env:
+          DISPATCHED: ${{ inputs.environment }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          if [ -n "$DISPATCHED" ]; then
+            env_name="$DISPATCHED"
+          elif [ "$BRANCH" = main ]; then
+            env_name=production
+          else
+            env_name=staging
+          fi
+          echo "env=$env_name" >> "$GITHUB_OUTPUT"
+
   tests:
     uses: ./.github/workflows/ci.yml
     permissions:
@@ -27,11 +43,14 @@ jobs:
       id-token: write
 
   deploy:
-    needs: tests
+    needs: [target, tests]
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    concurrency:
+      group: deploy-${{ needs.target.outputs.env }}
+      cancel-in-progress: false
     environment:
-      name: ${{ inputs.environment || 'dev' }}
+      name: ${{ needs.target.outputs.env }}
     permissions:
       contents: read
       id-token: write
@@ -45,7 +64,7 @@ jobs:
           [ -z "$DEPLOY_ROLE_ARN" ] && missing="$missing AWS_DEPLOY_ROLE_ARN"
           [ -z "$REGION" ] && missing="$missing AWS_REGION"
           if [ -n "$missing" ]; then
-            echo "::error title=Missing deploy variables::Set$missing in the '${{ inputs.environment || 'dev' }}' environment (Settings > Environments). See the README, section GitHub Actions."
+            echo "::error title=Missing deploy variables::Set$missing in the '${{ needs.target.outputs.env }}' environment (Settings > Environments). See the README, section GitHub Actions."
             exit 1
           fi
       - uses: actions/checkout@v4
@@ -64,7 +83,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes jq
-          npm install --global @aws/agentcore
+          npm install --global @aws/agentcore@1
           aws --version
           jq --version
       - name: Install infrastructure dependencies
@@ -74,39 +93,39 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
-          role-session-name: deploy-${{ github.run_id }}-${{ inputs.environment || 'dev' }}
+          role-session-name: deploy-${{ github.run_id }}-${{ needs.target.outputs.env }}
 
       - name: Deploy GitHub roles
-        run: uv run --project infra python scripts/bootstrap.py --roles-only
+        run: uv run --project infra python scripts/bootstrap.py --roles-only --env "${{ needs.target.outputs.env }}"
       - name: Deploy sign-in stack
-        run: uv run --project infra python scripts/deploy_auth.py --stack-only
+        run: uv run --project infra python scripts/deploy_auth.py --stack-only --env "${{ needs.target.outputs.env }}"
       - name: Deploy data stack
-        run: uv run --project infra python scripts/deploy_data.py
+        run: uv run --project infra python scripts/deploy_data.py --env "${{ needs.target.outputs.env }}"
       - name: Deploy harness
-        run: uv run --project infra python scripts/deploy_harness.py
+        run: uv run --project infra python scripts/deploy_harness.py --env "${{ needs.target.outputs.env }}"
 
       - name: Select changed artifacts
         id: filter
         if: github.event_name == 'push'
-        run: uv run --project infra python scripts/changed_paths.py --env "${{ inputs.environment || 'dev' }}"
+        run: uv run --project infra python scripts/changed_paths.py --env "${{ needs.target.outputs.env }}"
       - name: Build and publish API image
         if: github.event_name == 'workflow_dispatch' || steps.filter.outputs.image == 'true'
         run: >-
-          uv run --project infra python scripts/deploy_app.py --env "${{ inputs.environment || 'dev' }}" --step image
+          uv run --project infra python scripts/deploy_app.py --env "${{ needs.target.outputs.env }}" --step image
           --image-tag '${{ github.sha }}-${{ github.run_attempt }}'
       - name: Deploy app stack with this run's image
         if: github.event_name == 'workflow_dispatch' || steps.filter.outputs.image == 'true'
         run: >-
-          uv run --project infra python scripts/deploy_app.py --env "${{ inputs.environment || 'dev' }}" --step stack
+          uv run --project infra python scripts/deploy_app.py --env "${{ needs.target.outputs.env }}" --step stack
           --image-tag '${{ github.sha }}-${{ github.run_attempt }}'
       - name: Deploy app stack and keep the running image
         if: github.event_name == 'push' && steps.filter.outputs.image != 'true'
-        run: uv run --project infra python scripts/deploy_app.py --env "${{ inputs.environment || 'dev' }}" --step stack --keep-image
+        run: uv run --project infra python scripts/deploy_app.py --env "${{ needs.target.outputs.env }}" --step stack --keep-image
       - name: Publish SPA
         if: github.event_name == 'workflow_dispatch' || steps.filter.outputs.spa == 'true'
-        run: uv run --project infra python scripts/deploy_app.py --env "${{ inputs.environment || 'dev' }}" --step spa
+        run: uv run --project infra python scripts/deploy_app.py --env "${{ needs.target.outputs.env }}" --step spa
       - name: Smoke test public API
-        run: uv run --project infra python scripts/smoke_test.py --env "${{ inputs.environment || 'dev' }}"
+        run: uv run --project infra python scripts/smoke_test.py --env "${{ needs.target.outputs.env }}"
       - name: Confirm project.toml callback URL
         run: |
           if ! git diff --quiet -- project.toml; then

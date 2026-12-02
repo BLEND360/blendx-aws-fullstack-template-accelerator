@@ -50,11 +50,11 @@ def test_roles_only_skips_account_bootstrap_and_oidc_provider(monkeypatch, capsy
             assert name == "sts"
             return Sts()
 
-    monkeypatch.setattr(bootstrap, "load_config", lambda: c)
+    monkeypatch.setattr(bootstrap, "load_config", lambda *_: c)
     monkeypatch.setattr(bootstrap.boto3, "Session", Session)
-    monkeypatch.setattr(bootstrap, "cdk", lambda *args: calls.append(args))
+    monkeypatch.setattr(bootstrap, "cdk", lambda _c, *args: calls.append(args))
     monkeypatch.setattr(bootstrap, "ensure_oidc_provider", lambda *_: (_ for _ in ()).throw(AssertionError()))
 
-    assert bootstrap.main(["--roles-only"]) == 0
+    assert bootstrap.main(["--env", "staging", "--roles-only"]) == 0
     assert calls == [("deploy", c.roles_stack, "--exclusively", "--require-approval", "never")]
     assert "[1/1] deploy" in capsys.readouterr().out

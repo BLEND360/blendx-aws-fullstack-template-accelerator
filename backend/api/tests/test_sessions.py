@@ -32,7 +32,12 @@ class Env:
         ids = (f"{n:032x}" for n in itertools.count(1))
         clock = (f"2026-10-08T10:00:{n:02d}Z" for n in itertools.count())
         self.service = SessionService(
-            self.store, self.memory, REGISTRY, allowed_model_ids=ALLOWED, now=lambda: next(clock), new_id=lambda: next(ids)
+            self.store,
+            self.memory,
+            REGISTRY,
+            allowed_model_ids=ALLOWED,
+            now=lambda: next(clock),
+            new_id=lambda: next(ids),
         )
 
 
@@ -62,7 +67,10 @@ def test_the_memory_coordinates_are_generated_on_the_server_and_fit_agentcores_p
 
 
 def test_overrides_at_creation_are_validated(env):
-    assert env.service.create("alice", Overrides(model_id="model-b", tool_ids=["beta"])).config.values.model_id == "model-b"
+    assert (
+        env.service.create("alice", Overrides(model_id="model-b", tool_ids=["beta"])).config.values.model_id
+        == "model-b"
+    )
     with pytest.raises(ValidationFailedError):
         env.service.create("alice", Overrides(model_id="not-allowed"))
     with pytest.raises(ValidationFailedError):

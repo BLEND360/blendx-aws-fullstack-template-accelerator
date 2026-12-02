@@ -23,9 +23,9 @@ def parse_sse(body: str) -> list[tuple[str, dict]]:
         name, data = None, []
         for line in block.split("\n"):
             if line.startswith("event:"):
-                name = line[len("event:"):].strip()
+                name = line[len("event:") :].strip()
             elif line.startswith("data:"):
-                data.append(line[len("data:"):].strip())
+                data.append(line[len("data:") :].strip())
         if name is not None:
             events.append((name, json.loads("\n".join(data)) if data else {}))
     return events
@@ -47,7 +47,9 @@ def session(stack) -> str:
 def send(stack, text="hello", headers=None, body=None, path_id=None):
     client = TestClient(app, raise_server_exceptions=False)
     sid = path_id or session(stack)
-    return client.post(f"/api/v1/sessions/{sid}/messages", json={"text": text} if body is None else body, headers=headers or {})
+    return client.post(
+        f"/api/v1/sessions/{sid}/messages", json={"text": text} if body is None else body, headers=headers or {}
+    )
 
 
 # --- the stream ---------------------------------------------------------------------
@@ -83,7 +85,9 @@ def test_a_failure_after_the_stream_opened_is_the_last_event_and_the_status_stay
     assert "arn:aws" not in response.text and "exploded" not in response.text
 
 
-@pytest.mark.parametrize("fixture", ["text_only", "tool_call", "managed_tool", "bad_tool_input", "marker_split", "fails_midstream"])
+@pytest.mark.parametrize(
+    "fixture", ["text_only", "tool_call", "managed_tool", "bad_tool_input", "marker_split", "fails_midstream"]
+)
 def test_every_stream_uses_only_the_vocabulary_and_has_exactly_one_terminal_event_last(stack_for, fixture):
     events = parse_sse(send(stack_for(fixture)).text)
     names = [n for n, _ in events]
@@ -156,7 +160,9 @@ def test_a_turn_needs_a_signed_in_user(stack_for):
     stack = stack_for("text_only")
     sid = session(stack)
     app.dependency_overrides.pop(deps.current_user)
-    response = TestClient(app, raise_server_exceptions=False).post(f"/api/v1/sessions/{sid}/messages", json={"text": "hi"})
+    response = TestClient(app, raise_server_exceptions=False).post(
+        f"/api/v1/sessions/{sid}/messages", json={"text": "hi"}
+    )
     assert response.status_code == 401
 
 

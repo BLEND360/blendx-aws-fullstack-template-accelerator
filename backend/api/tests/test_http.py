@@ -105,8 +105,12 @@ def test_app_error_shape_and_no_upstream_text(client):
     response = client.get("/_t/app-error", headers={REQUEST_ID_HEADER: "rid-1"})
     assert response.status_code == 503
     assert response.json() == {
-        "error": {"code": "data_throttled", "message": "The data store is busy.", "retryable": True,
-                  "requestId": "rid-1"}
+        "error": {
+            "code": "data_throttled",
+            "message": "The data store is busy.",
+            "retryable": True,
+            "requestId": "rid-1",
+        }
     }
 
 
@@ -121,7 +125,9 @@ def test_unhandled_error_is_generic_and_keeps_request_id(client):
     response = client.get("/_t/crash", headers={REQUEST_ID_HEADER: "rid-500"})
     assert response.status_code == 500
     assert response.json()["error"] == {
-        "code": "internal_error", "message": "The request could not be completed.", "retryable": False,
+        "code": "internal_error",
+        "message": "The request could not be completed.",
+        "retryable": False,
         "requestId": "rid-500",
     }
     assert "arn:aws" not in response.text

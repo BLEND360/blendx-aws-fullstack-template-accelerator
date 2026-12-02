@@ -7,6 +7,7 @@ unchanged stack is a CloudFormation no-op. Tables are RETAINed, so deleting the
 stack never deletes data.
 """
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -43,11 +44,14 @@ def wire_local_names(c: config.Config, backend: Path | None = None, frontend: Pa
 
 
 @cli
-def main() -> int:
-    c = load_config()
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--env", required=True, help="the environment to act on: staging or production")
+    args = parser.parse_args(argv)
+    c = load_config(args.env)
     check_account(c, boto3.Session(region_name=c.aws_region))
 
-    cdk("deploy", c.data_stack, "--exclusively", "--require-approval", "never")
+    cdk(c, "deploy", c.data_stack, "--exclusively", "--require-approval", "never")
     wire_local_names(c)
     print(f"""
 Done. Tables: {c.sessions_table}, {c.items_table}

@@ -10,13 +10,20 @@ function api(overrides: Record<string, () => Response> = {}) {
     "/api/v1/configuration": () => json(200, CONFIG),
     ...overrides,
   };
-  fetchMock.mockImplementation((url) => Promise.resolve(routes[String(url)]?.() ?? json(404, { error: { code: "not_found", message: "Not found." } })));
+  fetchMock.mockImplementation((url) =>
+    Promise.resolve(routes[String(url)]?.() ?? json(404, { error: { code: "not_found", message: "Not found." } })),
+  );
 }
 
 beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
-  window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  })) as unknown as typeof window.matchMedia;
 });
 
 test("opening a page URL directly shows that page, with the persistent navigation", async () => {
@@ -52,7 +59,9 @@ test("the chat is reachable by URL and from the menu, and starts a conversation"
 }, 15_000);
 
 test("the chat is as protected as every other page: without the backend bypass it is not shown", async () => {
-  api({ "/auth/me": () => json(401, { error: { code: "auth_invalid_token", message: "Sign in again.", retryable: false } }) });
+  api({
+    "/auth/me": () => json(401, { error: { code: "auth_invalid_token", message: "Sign in again.", retryable: false } }),
+  });
   renderApp("/chat");
   expect(await screen.findByText(/LOCAL_AUTH_BYPASS=true/)).toBeInTheDocument();
   expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
@@ -77,10 +86,17 @@ test("local mode is announced on screen and offers no sign-out", async () => {
 });
 
 test("home lists exactly the models the API configuration returned, marking the default", async () => {
-  api({ "/api/v1/configuration": () => json(200, { allowedModelIds: ["only-this", "and-that"], defaultModelId: "and-that" }) });
+  api({
+    "/api/v1/configuration": () =>
+      json(200, { allowedModelIds: ["only-this", "and-that"], defaultModelId: "and-that" }),
+  });
   renderApp("/");
   const list = await screen.findByRole("list");
-  expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["only-this", "and-thatdefault"]);
+  expect(
+    within(list)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent),
+  ).toEqual(["only-this", "and-thatdefault"]);
 });
 
 test("an unknown route shows not found with a way back home", async () => {
@@ -99,7 +115,9 @@ test("the theme switch changes the mode without a reload and remembers it", asyn
 });
 
 test("without the backend bypass, local mode explains it instead of redirecting", async () => {
-  api({ "/auth/me": () => json(401, { error: { code: "auth_invalid_token", message: "Sign in again.", retryable: false } }) });
+  api({
+    "/auth/me": () => json(401, { error: { code: "auth_invalid_token", message: "Sign in again.", retryable: false } }),
+  });
   renderApp("/");
   expect(await screen.findByText(/LOCAL_AUTH_BYPASS=true/)).toBeInTheDocument();
 });

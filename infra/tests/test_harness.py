@@ -77,8 +77,9 @@ def test_wire_local_api_skips_when_no_env(tmp_path):
 
 
 def roles_template(c: config.Config) -> Template:
-    stack = RolesStack(cdk.App(), c.roles_stack, specs=role_specs(c),
-                       env=cdk.Environment(account=c.aws_account, region=c.aws_region))
+    stack = RolesStack(
+        cdk.App(), c.roles_stack, specs=role_specs(c), env=cdk.Environment(account=c.aws_account, region=c.aws_region)
+    )
     return Template.from_stack(stack)
 
 
@@ -100,7 +101,8 @@ def calls(monkeypatch, tmp_path):
     monkeypatch.setattr(deploy_harness, "BACKEND_ENV", tmp_path / "no-such.env")  # never touch the real backend .env
     monkeypatch.setattr(deploy_harness, "run", lambda *cmd, **kw: log.append(cmd) or "")
     monkeypatch.setattr(
-        deploy_harness, "platform",
+        deploy_harness,
+        "platform",
         lambda script, *args: log.append((script, *args))
         or json.dumps({"id": "h-1", "arn": "arn:h-1", "version": "3"}),
     )
@@ -110,7 +112,7 @@ def calls(monkeypatch, tmp_path):
 
 def test_configured_arn_deploys_nothing(calls, monkeypatch, capsys):
     monkeypatch.setattr(config, "load", lambda *_: CONSUMER)
-    assert deploy_harness.main([]) == 0
+    assert deploy_harness.main(["--env", "staging"]) == 0
     assert calls == []
     out = capsys.readouterr().out
     assert "harness.arn" in out and CONSUMER.harness_arn in out
@@ -121,7 +123,7 @@ def test_starter_reuses_an_accelerator_harness_already_in_the_account(calls, mon
     monkeypatch.setattr(config, "load", lambda *_: STARTER)
     monkeypatch.setattr(deploy_harness, "stack_harness", lambda *_: None)
     monkeypatch.setattr(deploy_harness, "find_accelerator_harness", lambda *_: "arn:shared")
-    assert deploy_harness.main([]) == 0
+    assert deploy_harness.main(["--env", "staging"]) == 0
     assert calls == []  # nothing deployed, no endpoint touched
     assert "harness_arn=arn:shared" in capsys.readouterr().out
 
@@ -130,7 +132,7 @@ def test_starter_deploys_in_platform_order(calls, monkeypatch, capsys):
     monkeypatch.setattr(config, "load", lambda *_: STARTER)
     monkeypatch.setattr(deploy_harness, "stack_harness", lambda *_: None)
     monkeypatch.setattr(deploy_harness, "find_accelerator_harness", lambda *_: None)
-    assert deploy_harness.main([]) == 0
+    assert deploy_harness.main(["--env", "staging"]) == 0
     steps = [c[0] if c[0] != "agentcore" else f"agentcore {c[1]}" for c in calls]
     assert steps == [
         "npm",
@@ -157,30 +159,35 @@ OWN = {"id": "h-own", "arn": "arn:own", "version": "1"}
 def own_stack(monkeypatch, drifted=False, answer="y"):
     monkeypatch.setattr(config, "load", lambda *_: STARTER)
     monkeypatch.setattr(deploy_harness, "stack_harness", lambda *_: OWN)
-    monkeypatch.setattr(deploy_harness, "find_accelerator_harness", lambda *_: pytest.fail("searched with its own stack"))
-    live = {"allowedTools": ["*"], "modelId": STARTER.harness_model_id} if drifted else {
-        "allowedTools": ["current_time"], "modelId": STARTER.harness_model_id}
+    monkeypatch.setattr(
+        deploy_harness, "find_accelerator_harness", lambda *_: pytest.fail("searched with its own stack")
+    )
+    live = (
+        {"allowedTools": ["*"], "modelId": STARTER.harness_model_id}
+        if drifted
+        else {"allowedTools": ["current_time"], "modelId": STARTER.harness_model_id}
+    )
     monkeypatch.setattr(deploy_harness, "deployed_settings", lambda *_: live)
     monkeypatch.setattr(deploy_harness, "confirm", lambda *_: answer == "y")
 
 
 def test_rerunning_with_the_projects_own_stack_changes_nothing_without_update(calls, monkeypatch, capsys):
     own_stack(monkeypatch)
-    assert deploy_harness.main([]) == 0
+    assert deploy_harness.main(["--env", "staging"]) == 0
     assert calls == []  # no agentcore deploy, no endpoint change
     assert "--update" in capsys.readouterr().out
 
 
 def test_update_with_matching_settings_applies_nothing(calls, monkeypatch, capsys):
     own_stack(monkeypatch)
-    assert deploy_harness.main(["--update"]) == 0
+    assert deploy_harness.main(["--env", "staging", "--update"]) == 0
     assert calls == []
     assert "already matches" in capsys.readouterr().out
 
 
 def test_update_shows_the_drift_and_deploys_once_confirmed(calls, monkeypatch, capsys):
     own_stack(monkeypatch, drifted=True, answer="y")
-    assert deploy_harness.main(["--update"]) == 0
+    assert deploy_harness.main(["--env", "staging", "--update"]) == 0
     out = capsys.readouterr().out
     assert "allowedTools" in out and "'*'" in out  # what changes is shown before anything runs
     assert ("agentcore", "deploy", "-y", "-v") in calls
@@ -188,7 +195,7 @@ def test_update_shows_the_drift_and_deploys_once_confirmed(calls, monkeypatch, c
 
 def test_update_declined_changes_nothing(calls, monkeypatch, capsys):
     own_stack(monkeypatch, drifted=True, answer="n")
-    assert deploy_harness.main(["--update"]) == 1
+    assert deploy_harness.main(["--env", "staging", "--update"]) == 1
     assert calls == []
     assert "Nothing was changed" in capsys.readouterr().out
 
@@ -197,14 +204,14 @@ def test_update_without_a_terminal_refuses_to_apply(calls, monkeypatch):
     real_confirm = deploy_harness.confirm  # pytest has no terminal, so the real prompt must say no
     own_stack(monkeypatch, drifted=True)
     monkeypatch.setattr(deploy_harness, "confirm", real_confirm)
-    assert deploy_harness.main(["--update"]) == 1
+    assert deploy_harness.main(["--env", "staging", "--update"]) == 1
     assert calls == []
 
 
 def test_reusing_twice_gives_the_same_harness_and_deploys_nothing(calls, monkeypatch, capsys):
     shared(monkeypatch)
-    assert deploy_harness.main([]) == 0
-    assert deploy_harness.main([]) == 0
+    assert deploy_harness.main(["--env", "staging"]) == 0
+    assert deploy_harness.main(["--env", "staging"]) == 0
     assert calls == []
     assert capsys.readouterr().out.count("harness_arn=arn:shared") == 2
 
@@ -214,13 +221,13 @@ def test_reusing_writes_the_shared_arn_into_the_local_env(calls, monkeypatch, tm
     env.write_text("HARNESS_ARN=\nHARNESS_ENDPOINT=\n")
     monkeypatch.setattr(deploy_harness, "BACKEND_ENV", env)
     shared(monkeypatch)
-    assert deploy_harness.main([]) == 0
+    assert deploy_harness.main(["--env", "staging"]) == 0
     assert env.read_text().splitlines() == ["HARNESS_ARN=arn:shared", "HARNESS_ENDPOINT=PROD"]
 
 
 def test_a_missing_local_env_is_said_out_loud_not_skipped_silently(calls, monkeypatch, capsys):
     shared(monkeypatch)  # BACKEND_ENV is redirected to a file that does not exist, by the calls fixture
-    assert deploy_harness.main([]) == 0
+    assert deploy_harness.main(["--env", "staging"]) == 0
     assert "scripts/setup.py" in capsys.readouterr().out
 
 
@@ -234,5 +241,5 @@ def test_a_failed_lookup_stops_and_never_deploys_a_second_harness(calls, monkeyp
         raise DeployError("Cannot read the harness (AccessDeniedException).")
 
     monkeypatch.setattr(deploy_harness, "find_accelerator_harness", denied)
-    assert deploy_harness.main([]) != 0  # @cli reports the error and exits non-zero
+    assert deploy_harness.main(["--env", "staging"]) != 0  # @cli reports the error and exits non-zero
     assert calls == []

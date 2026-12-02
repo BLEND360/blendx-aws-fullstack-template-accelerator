@@ -33,10 +33,25 @@ class FakeEc2:
         self.vpcs = {VPC: {"VpcId": VPC, "CidrBlock": cidr, "IsDefault": default}}
         self.igw = igw
         self.subnets, self.tables, self.nats, self.addresses = [], [], [], []
-        self.tables.append({"RouteTableId": "rtb-main", "VpcId": VPC, "Associations": [{"Main": True}], "Routes": [IGW_ROUTE], "Tags": []})
+        self.tables.append(
+            {
+                "RouteTableId": "rtb-main",
+                "VpcId": VPC,
+                "Associations": [{"Main": True}],
+                "Routes": [IGW_ROUTE],
+                "Tags": [],
+            }
+        )
         for i, z in enumerate(public_zones):  # existing public subnets, 172.31.<16*i>.0/20 like a default VPC
-            self.subnets.append({"SubnetId": f"subnet-pub{z}", "VpcId": VPC, "AvailabilityZone": f"{REGION}{z}",
-                                 "CidrBlock": f"172.31.{16 * i}.0/20", "Tags": []})
+            self.subnets.append(
+                {
+                    "SubnetId": f"subnet-pub{z}",
+                    "VpcId": VPC,
+                    "AvailabilityZone": f"{REGION}{z}",
+                    "CidrBlock": f"172.31.{16 * i}.0/20",
+                    "Tags": [],
+                }
+            )
 
     def _id(self, prefix):
         self.counter += 1
@@ -95,8 +110,13 @@ class FakeEc2:
 
     def create_subnet(self, VpcId, CidrBlock, AvailabilityZone, TagSpecifications):
         self.writes.append(("create_subnet", CidrBlock, AvailabilityZone))
-        subnet = {"SubnetId": self._id("subnet"), "VpcId": VpcId, "AvailabilityZone": AvailabilityZone, "CidrBlock": CidrBlock,
-                  "Tags": self._tagged(TagSpecifications)}
+        subnet = {
+            "SubnetId": self._id("subnet"),
+            "VpcId": VpcId,
+            "AvailabilityZone": AvailabilityZone,
+            "CidrBlock": CidrBlock,
+            "Tags": self._tagged(TagSpecifications),
+        }
         self.subnets.append(subnet)
         return {"Subnet": subnet}
 
@@ -109,16 +129,30 @@ class FakeEc2:
     def create_nat_gateway(self, SubnetId, AllocationId, TagSpecifications):
         self.writes.append(("create_nat_gateway", SubnetId, AllocationId))
         address = next(a for a in self.addresses if a["AllocationId"] == AllocationId)
-        assert "AssociationId" not in address, "an address already held by another NAT cannot be used (Resource.AlreadyAssociated)"
+        assert (
+            "AssociationId" not in address
+        ), "an address already held by another NAT cannot be used (Resource.AlreadyAssociated)"
         address["AssociationId"] = self._id("eipassoc")
-        nat = {"NatGatewayId": self._id("nat"), "VpcId": VPC, "SubnetId": SubnetId, "State": "pending",
-               "NatAddresses": [{"AllocationId": AllocationId}], "Tags": self._tagged(TagSpecifications)}
+        nat = {
+            "NatGatewayId": self._id("nat"),
+            "VpcId": VPC,
+            "SubnetId": SubnetId,
+            "State": "pending",
+            "NatAddresses": [{"AllocationId": AllocationId}],
+            "Tags": self._tagged(TagSpecifications),
+        }
         self.nats.append(nat)
         return {"NatGateway": nat}
 
     def create_route_table(self, VpcId, TagSpecifications):
         self.writes.append(("create_route_table",))
-        table = {"RouteTableId": self._id("rtb"), "VpcId": VpcId, "Associations": [], "Routes": [], "Tags": self._tagged(TagSpecifications)}
+        table = {
+            "RouteTableId": self._id("rtb"),
+            "VpcId": VpcId,
+            "Associations": [],
+            "Routes": [],
+            "Tags": self._tagged(TagSpecifications),
+        }
         self.tables.append(table)
         return {"RouteTable": table}
 
@@ -134,12 +168,16 @@ class FakeEc2:
         assert tags(table).get("Project"), "only a route table this script created may have a route replaced"
         self.writes.append(("replace_route", RouteTableId, DestinationCidrBlock, NatGatewayId))
         table["Routes"] = [r for r in table["Routes"] if r["DestinationCidrBlock"] != DestinationCidrBlock]
-        table["Routes"].append({"DestinationCidrBlock": DestinationCidrBlock, "NatGatewayId": NatGatewayId, "State": "active"})
+        table["Routes"].append(
+            {"DestinationCidrBlock": DestinationCidrBlock, "NatGatewayId": NatGatewayId, "State": "active"}
+        )
         return {"Return": True}
 
     def associate_route_table(self, RouteTableId, SubnetId):
         self.writes.append(("associate_route_table", RouteTableId, SubnetId))
-        next(t for t in self.tables if t["RouteTableId"] == RouteTableId)["Associations"].append({"Main": False, "SubnetId": SubnetId})
+        next(t for t in self.tables if t["RouteTableId"] == RouteTableId)["Associations"].append(
+            {"Main": False, "SubnetId": SubnetId}
+        )
         return {"AssociationId": self._id("rtbassoc")}
 
 
@@ -179,7 +217,15 @@ def test_the_plan_creates_nothing_and_chooses_two_zones_two_free_ranges_and_a_pu
 
 def test_the_ranges_never_overlap_an_existing_subnet(c):
     ec2 = FakeEc2()
-    ec2.subnets.append({"SubnetId": "subnet-big", "VpcId": VPC, "AvailabilityZone": f"{REGION}a", "CidrBlock": "172.31.96.0/23", "Tags": []})
+    ec2.subnets.append(
+        {
+            "SubnetId": "subnet-big",
+            "VpcId": VPC,
+            "AvailabilityZone": f"{REGION}a",
+            "CidrBlock": "172.31.96.0/23",
+            "Tags": [],
+        }
+    )
     plan = planned(c, ec2)
     assert list(plan.private.values()) == ["172.31.98.0/24", "172.31.99.0/24"]
 
@@ -217,8 +263,14 @@ def test_it_creates_the_subnets_the_address_the_nat_and_a_route_table_of_its_own
     ec2 = FakeEc2()
     apply(c, ec2)
     assert [w[0] for w in ec2.writes] == [
-        "create_subnet", "create_subnet", "allocate_address", "create_nat_gateway",
-        "create_route_table", "create_route", "associate_route_table", "associate_route_table",
+        "create_subnet",
+        "create_subnet",
+        "allocate_address",
+        "create_nat_gateway",
+        "create_route_table",
+        "create_route",
+        "associate_route_table",
+        "associate_route_table",
     ]
 
 
@@ -228,7 +280,9 @@ def test_the_nat_sits_in_an_existing_public_subnet_and_the_route_goes_through_it
     (nat,) = ec2.nats
     assert nat["SubnetId"] == "subnet-puba" and nat["State"] == "available"
     (table,) = [t for t in ec2.tables if t["RouteTableId"] != "rtb-main"]
-    assert table["Routes"] == [{"DestinationCidrBlock": "0.0.0.0/0", "NatGatewayId": nat["NatGatewayId"], "State": "active"}]
+    assert table["Routes"] == [
+        {"DestinationCidrBlock": "0.0.0.0/0", "NatGatewayId": nat["NatGatewayId"], "State": "active"}
+    ]
 
 
 def test_the_route_table_is_associated_only_with_the_new_subnets_never_the_existing_ones(c):
@@ -245,8 +299,11 @@ def test_everything_it_creates_is_tagged_with_the_project_and_a_name(c):
     apply(c, ec2)
     created = [r for r in [*ec2.subnets, *ec2.addresses, *ec2.nats, *ec2.tables] if tags(r).get("Project")]
     assert len(created) == 2 + 1 + 1 + 1
-    assert all(tags(r)["Project"] == c.name and tags(r)["Name"].startswith(f"{c.name}-") for r in created)
-    assert sorted(tags(s)["Name"] for s in ec2.subnets if tags(s).get("Project")) == [f"{c.name}-private-a", f"{c.name}-private-b"]
+    assert all(tags(r)["Project"] == c.name and tags(r)["Name"].startswith(f"{c.prefix}-") for r in created)
+    assert sorted(tags(s)["Name"] for s in ec2.subnets if tags(s).get("Project")) == [
+        f"{c.prefix}-private-a",
+        f"{c.prefix}-private-b",
+    ]
 
 
 def test_nothing_that_existed_is_modified_or_removed(c):
@@ -270,7 +327,12 @@ def test_a_run_that_stopped_halfway_resumes_where_it_left_off(c):
     ec2.tables[:] = [t for t in ec2.tables if t["RouteTableId"] == "rtb-main"]  # the route table is lost
     ec2.writes.clear()
     apply(c, ec2)
-    assert [w[0] for w in ec2.writes] == ["create_route_table", "create_route", "associate_route_table", "associate_route_table"]
+    assert [w[0] for w in ec2.writes] == [
+        "create_route_table",
+        "create_route",
+        "associate_route_table",
+        "associate_route_table",
+    ]
 
 
 def test_the_block_it_prints_names_the_new_subnets_and_the_configuration_accepts_it(c, tmp_path):
@@ -323,7 +385,10 @@ def test_a_vpc_that_cannot_be_prepared_stops_with_the_reason_and_creates_nothing
 
 
 def tagged_address(ec2, *, associated=False):
-    address = {"AllocationId": f"eipalloc-{len(ec2.addresses):04x}", "Tags": [{"Key": "Project", "Value": "acme-portal"}, {"Key": "Name", "Value": "acme-portal-nat"}]}
+    address = {
+        "AllocationId": f"eipalloc-{len(ec2.addresses):04x}",
+        "Tags": [{"Key": "Project", "Value": "acme-portal"}, {"Key": "Name", "Value": "acme-portal-staging-nat"}],
+    }
     if associated:
         address["AssociationId"] = "eipassoc-other"
     ec2.addresses.append(address)
@@ -356,8 +421,15 @@ def test_no_address_is_allocated_when_the_nat_already_exists(c):
 
 def test_a_single_subnet_from_an_earlier_run_is_kept_and_completed_with_a_second_zone(c):
     ec2 = FakeEc2()
-    ec2.subnets.append({"SubnetId": "subnet-earlier", "VpcId": VPC, "AvailabilityZone": f"{REGION}e", "CidrBlock": "172.31.96.0/24",
-                        "Tags": [{"Key": "Project", "Value": c.name}, {"Key": "Name", "Value": f"{c.name}-private-e"}]})
+    ec2.subnets.append(
+        {
+            "SubnetId": "subnet-earlier",
+            "VpcId": VPC,
+            "AvailabilityZone": f"{REGION}e",
+            "CidrBlock": "172.31.96.0/24",
+            "Tags": [{"Key": "Project", "Value": c.name}, {"Key": "Name", "Value": f"{c.prefix}-private-e"}],
+        }
+    )
     result = apply(c, ec2)
     assert result.subnets[f"{REGION}e"] == "subnet-earlier" and len(result.subnets) == 2
     assert [w for w in ec2.writes if w[0] == "create_subnet"].__len__() == 1  # only the missing one
@@ -366,8 +438,15 @@ def test_a_single_subnet_from_an_earlier_run_is_kept_and_completed_with_a_second
 def test_a_prepared_subnet_in_a_zone_with_no_public_subnet_does_not_crash_the_plan(c):
     ec2 = FakeEc2(public_zones=("a", "b"))
     for z in ("x", "y"):
-        ec2.subnets.append({"SubnetId": f"subnet-{z}", "VpcId": VPC, "AvailabilityZone": f"{REGION}{z}", "CidrBlock": f"172.31.{200 + ord(z) - 120}.0/24",
-                            "Tags": [{"Key": "Project", "Value": c.name}, {"Key": "Name", "Value": f"{c.name}-private-{z}"}]})
+        ec2.subnets.append(
+            {
+                "SubnetId": f"subnet-{z}",
+                "VpcId": VPC,
+                "AvailabilityZone": f"{REGION}{z}",
+                "CidrBlock": f"172.31.{200 + ord(z) - 120}.0/24",
+                "Tags": [{"Key": "Project", "Value": c.name}, {"Key": "Name", "Value": f"{c.prefix}-private-{z}"}],
+            }
+        )
     assert planned(c, ec2).nat_subnet in {"subnet-puba", "subnet-pubb"}
 
 
@@ -376,8 +455,13 @@ def test_a_default_route_of_its_own_table_that_no_longer_leads_through_its_nat_i
     ec2 = FakeEc2()
     result = apply(c, ec2)
     table = next(t for t in ec2.tables if t["RouteTableId"] == result.route_table)
-    table["Routes"] = [{"DestinationCidrBlock": "0.0.0.0/0", "NatGatewayId": "nat-gone" if state == "blackhole" else "nat-other",
-                        "State": "blackhole" if state == "blackhole" else "active"}]
+    table["Routes"] = [
+        {
+            "DestinationCidrBlock": "0.0.0.0/0",
+            "NatGatewayId": "nat-gone" if state == "blackhole" else "nat-other",
+            "State": "blackhole" if state == "blackhole" else "active",
+        }
+    ]
     ec2.writes.clear()
     apply(c, ec2)
     assert [w[0] for w in ec2.writes] == ["replace_route"]
@@ -388,18 +472,44 @@ def test_a_route_table_that_only_shares_the_project_tag_is_not_taken_for_its_own
     """Another tool may tag its tables with Project too. This script changes a route in the table it finds, so it
     only trusts one tagged with the project and also named the way this script names it."""
     ec2 = FakeEc2()
-    ec2.tables.append({"RouteTableId": "rtb-someone-elses", "VpcId": VPC, "Associations": [], "Tags": tags_of(c.name, "someone-elses-table"),
-                       "Routes": [{"DestinationCidrBlock": "0.0.0.0/0", "NatGatewayId": "nat-theirs", "State": "active"}]})
+    ec2.tables.append(
+        {
+            "RouteTableId": "rtb-someone-elses",
+            "VpcId": VPC,
+            "Associations": [],
+            "Tags": tags_of(c.name, "someone-elses-table"),
+            "Routes": [{"DestinationCidrBlock": "0.0.0.0/0", "NatGatewayId": "nat-theirs", "State": "active"}],
+        }
+    )
     result = apply(c, ec2)
     assert result.route_table != "rtb-someone-elses"
     theirs = next(t for t in ec2.tables if t["RouteTableId"] == "rtb-someone-elses")
-    assert theirs["Routes"] == [{"DestinationCidrBlock": "0.0.0.0/0", "NatGatewayId": "nat-theirs", "State": "active"}] and theirs["Associations"] == []
+    assert (
+        theirs["Routes"] == [{"DestinationCidrBlock": "0.0.0.0/0", "NatGatewayId": "nat-theirs", "State": "active"}]
+        and theirs["Associations"] == []
+    )
 
 
 def test_a_subnet_or_nat_that_only_shares_the_project_tag_is_not_taken_for_its_own(c):
     ec2 = FakeEc2()
-    ec2.subnets.append({"SubnetId": "subnet-foreign", "VpcId": VPC, "AvailabilityZone": f"{REGION}a", "CidrBlock": "172.31.200.0/24", "Tags": tags_of(c.name, "other-thing")})
-    ec2.nats.append({"NatGatewayId": "nat-foreign", "VpcId": VPC, "SubnetId": "subnet-puba", "State": "available", "Tags": tags_of(c.name, "other-nat")})
+    ec2.subnets.append(
+        {
+            "SubnetId": "subnet-foreign",
+            "VpcId": VPC,
+            "AvailabilityZone": f"{REGION}a",
+            "CidrBlock": "172.31.200.0/24",
+            "Tags": tags_of(c.name, "other-thing"),
+        }
+    )
+    ec2.nats.append(
+        {
+            "NatGatewayId": "nat-foreign",
+            "VpcId": VPC,
+            "SubnetId": "subnet-puba",
+            "State": "available",
+            "Tags": tags_of(c.name, "other-nat"),
+        }
+    )
     result = apply(c, ec2)
     assert "subnet-foreign" not in result.subnets.values() and result.nat != "nat-foreign"
 

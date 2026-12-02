@@ -9,7 +9,7 @@ project.toml; deployed, the app stack sets them on the ECS task.
 import os
 from typing import Literal
 
-from pydantic import Field, ValidationError, ValidationInfo, field_validator
+from pydantic import Field, ValidationError, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +19,9 @@ class SettingsError(RuntimeError):
 
 class Settings(BaseSettings):
     project_name: str
+    # "local" on a laptop only. The local switches below refuse to start unless it is set, so a
+    # forgotten variable in any other runtime fails closed instead of serving a stand-in admin.
+    environment: str = ""
     aws_region: str
     sessions_table_name: str
     items_table_name: str
@@ -61,6 +64,15 @@ class Settings(BaseSettings):
     auth_token_ttl_seconds: int = 3600
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @model_validator(mode="after")
+    def _local_switches_need_local_environment(self) -> "Settings":
+        if (self.local_auth_bypass or self.harness_replay) and self.environment != "local":
+            raise ValueError(
+                "LOCAL_AUTH_BYPASS and HARNESS_REPLAY need ENVIRONMENT=local; "
+                "refusing to start without it so a stand-in admin cannot run outside a laptop"
+            )
+        return self
 
     @field_validator("cognito_app_client_id")
     @classmethod
@@ -116,7 +128,7 @@ def load_settings() -> Settings:
         return Settings()  # type: ignore[call-arg]
     except ValidationError as exc:
         problems = "; ".join(
-            f"{str(err['loc'][0]).upper()}: {err['msg']}" for err in exc.errors()
+            f"{str(err['loc'][0]).upper() if err['loc'] else 'CONFIGURATION'}: {err['msg']}" for err in exc.errors()
         )
         raise SettingsError(f"Invalid configuration: {problems}") from None
 

@@ -1,0 +1,4 @@
+[flake8]
+max-line-length = 120
+extend-ignore = E203
+exclude = .venv,.pytest_cache,.ruff_cache,.import_linter_cache,__pycache__

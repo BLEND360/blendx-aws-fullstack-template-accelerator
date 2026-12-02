@@ -48,9 +48,11 @@ def cli(main: Callable[..., int]) -> Callable[..., int]:
     return wrapper
 
 
-def load_config(path: Path = config.PROJECT_TOML) -> config.Config:
+def load_config(env: str, path: Path = config.PROJECT_TOML) -> config.Config:
     try:
-        return config.load(path)
+        return config.load(path, env)
+    except ValueError as e:
+        raise DeployError(str(e)) from e
     except FileNotFoundError as e:
         raise DeployError(f"{e.filename} not found.") from e
     except KeyError as e:
@@ -78,10 +80,11 @@ def run(*cmd: str, cwd: Path = ROOT, env: dict[str, str] | None = None, capture:
     return result.stdout or ""
 
 
-def cdk(*args: str) -> None:
+def cdk(c: config.Config, *args: str) -> None:
+    """Runs the CDK CLI for one environment. `-c env=` is what makes infra/app.py build that environment's stacks."""
     if not shutil.which(CDK[0]):
         raise DeployError("npx not found: install Node.js 20+ to run the CDK CLI.")
-    run(*CDK, *args, cwd=INFRA)
+    run(*CDK, *args, "-c", f"env={c.env}", cwd=INFRA)
 
 
 def outputs(session, stack: str) -> dict[str, str]:
@@ -98,5 +101,5 @@ def owned_filters(c: config.Config, name: str, vpc_id: str | None = None) -> lis
     """EC2 filters for what `prepare_network.py` creates: the project tag AND the name it gives the resource
     (`name` may use `*`), inside `vpc_id` when given. The project tag alone could match something another tool
     tagged, and both scripts change or delete what they find."""
-    filters = [{"Name": "tag:Project", "Values": [c.name]}, {"Name": "tag:Name", "Values": [f"{c.name}-{name}"]}]
+    filters = [{"Name": "tag:Project", "Values": [c.name]}, {"Name": "tag:Name", "Values": [f"{c.prefix}-{name}"]}]
     return [{"Name": "vpc-id", "Values": [vpc_id]}, *filters] if vpc_id else filters

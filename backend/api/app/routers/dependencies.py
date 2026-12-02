@@ -107,7 +107,7 @@ def item_service() -> ItemService:
 
 @cache
 def replay_memory() -> FakeMemory:
-    """Demonstration mode: the conversation lives here, shared by the replay harness (which writes it) and history (which reads it)."""
+    """Demonstration mode: the conversation lives here. The replay harness writes it and history reads it."""
     return FakeMemory()
 
 

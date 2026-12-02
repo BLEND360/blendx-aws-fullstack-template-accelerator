@@ -47,7 +47,11 @@ export const emptyChat = (items: ChatItem[] = []): ChatState => ({ items, turn: 
 const closeAssistant = (items: ChatItem[]): ChatItem[] =>
   items.map((item) => (item.kind === "assistant" && !item.complete ? { ...item, complete: true } : item));
 
-function updateTool(items: ChatItem[], callId: string, change: Partial<Extract<ChatItem, { kind: "tool" }>>): ChatItem[] {
+function updateTool(
+  items: ChatItem[],
+  callId: string,
+  change: Partial<Extract<ChatItem, { kind: "tool" }>>,
+): ChatItem[] {
   return items.map((item) => (item.kind === "tool" && item.callId === callId ? { ...item, ...change } : item));
 }
 
@@ -60,11 +64,20 @@ function applyEvent(state: ChatState, event: TurnEvent): ChatState {
         return { ...state, items: [...items.slice(0, -1), { ...last, text: last.text + event.text }] };
       }
       // A tool card between two stretches of text makes the second one a new message.
-      return { ...state, items: [...items, { kind: "assistant", id: `assistant-${items.length}`, text: event.text, complete: false }] };
+      return {
+        ...state,
+        items: [...items, { kind: "assistant", id: `assistant-${items.length}`, text: event.text, complete: false }],
+      };
     }
     case "tool_started":
       if (items.some((i) => i.kind === "tool" && i.callId === event.callId)) return state;
-      return { ...state, items: [...closeAssistant(items), { kind: "tool", callId: event.callId, label: event.label, status: "running" }] };
+      return {
+        ...state,
+        items: [
+          ...closeAssistant(items),
+          { kind: "tool", callId: event.callId, label: event.label, status: "running" },
+        ],
+      };
     case "tool_input":
       return { ...state, items: updateTool(items, event.callId, { input: event.input }) };
     case "tool_finished":
@@ -75,7 +88,10 @@ function applyEvent(state: ChatState, event: TurnEvent): ChatState {
       return {
         ...state,
         items: closeAssistant(items),
-        turn: { phase: "failed", failure: { kind: "stream", code: event.code, retryable: event.retryable, requestId: event.requestId } },
+        turn: {
+          phase: "failed",
+          failure: { kind: "stream", code: event.code, retryable: event.retryable, requestId: event.requestId },
+        },
       };
   }
 }
@@ -93,7 +109,11 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     case "retryStarted": {
       // The failed attempt's partial answer and cards go; the user's message stays, once.
       const lastUser = state.items.map((i) => i.kind).lastIndexOf("user");
-      return { ...state, items: lastUser < 0 ? state.items : state.items.slice(0, lastUser + 1), turn: { phase: "streaming" } };
+      return {
+        ...state,
+        items: lastUser < 0 ? state.items : state.items.slice(0, lastUser + 1),
+        turn: { phase: "streaming" },
+      };
     }
     case "event":
       // Events only mean something while a turn is running; a late one after the end is dropped.

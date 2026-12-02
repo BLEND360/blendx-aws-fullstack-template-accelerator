@@ -52,7 +52,14 @@ export function Composer({ disabled, onSend }: ComposerProps) {
           autoSize={{ minRows: 1, maxRows: 6 }}
           variant="borderless"
         />
-        <Button type="primary" shape="circle" icon={<SendOutlined />} aria-label={messages.chatSend} onClick={submit} disabled={!canSend} />
+        <Button
+          type="primary"
+          shape="circle"
+          icon={<SendOutlined />}
+          aria-label={messages.chatSend}
+          onClick={submit}
+          disabled={!canSend}
+        />
       </div>
       {tooLong && (
         <Typography.Text id="composer-too-long" type="danger" role="alert">

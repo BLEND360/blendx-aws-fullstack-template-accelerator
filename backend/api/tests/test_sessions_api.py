@@ -91,7 +91,9 @@ def test_a_missing_session_and_someone_elses_get_the_same_404_body(client, stack
     assert foreign.status_code == missing.status_code == 404
     assert foreign.json() == missing.json()
     for method, path in [("patch", ""), ("delete", ""), ("get", "/messages")]:
-        r = getattr(client, method)(f"/api/v1/sessions/{theirs['id']}{path}", **({"json": {}} if method == "patch" else {}))
+        r = getattr(client, method)(
+            f"/api/v1/sessions/{theirs['id']}{path}", **({"json": {}} if method == "patch" else {})
+        )
         assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
 
 
@@ -203,8 +205,12 @@ def test_history_of_a_foreign_session_never_reads_the_memory(client, stack):
 def test_every_route_requires_a_signed_in_user(client):
     app.dependency_overrides.pop(deps.current_user)  # no bypass in the test environment: 401
     for method, path in [
-        ("post", "/api/v1/sessions"), ("get", "/api/v1/sessions"), ("get", "/api/v1/sessions/x"),
-        ("patch", "/api/v1/sessions/x"), ("delete", "/api/v1/sessions/x"), ("get", "/api/v1/sessions/x/messages"),
+        ("post", "/api/v1/sessions"),
+        ("get", "/api/v1/sessions"),
+        ("get", "/api/v1/sessions/x"),
+        ("patch", "/api/v1/sessions/x"),
+        ("delete", "/api/v1/sessions/x"),
+        ("get", "/api/v1/sessions/x/messages"),
     ]:
         response = getattr(client, method)(path, **({"json": {}} if method in ("post", "patch") else {}))
         assert response.status_code == 401, (method, path)

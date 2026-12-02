@@ -1,3 +1,5 @@
+import json
+
 import aws_cdk as cdk
 import pytest
 from aws_cdk.assertions import Template
@@ -7,8 +9,8 @@ from definitions.network import network_specs
 from deployment import DeployInputs
 from stacks.app import AppStack
 from stacks.network import NetworkStack
-from tests.test_app_definitions import EXPECTED_VARIABLES, INPUTS
 from tests.conftest import fixed_config
+from tests.test_app_definitions import EXPECTED_VARIABLES, INPUTS
 
 C = fixed_config()
 ENV = cdk.Environment(account=C.aws_account, region=C.aws_region)
@@ -56,7 +58,7 @@ def test_the_service_has_no_public_ip(template):
 
 def test_the_service_runs_the_configured_tasks_on_fargate(template):
     service = only(template, "AWS::ECS::Service")["Properties"]
-    assert service["LaunchType"] == "FARGATE" and service["DesiredCount"] == C.sizing("dev").desired_count
+    assert service["LaunchType"] == "FARGATE" and service["DesiredCount"] == C.sizing("staging").desired_count
 
 
 def test_without_an_image_the_service_has_no_tasks_and_still_deploys():
@@ -72,7 +74,7 @@ def test_rolling_updates_never_drop_below_the_running_tasks_and_roll_back_on_fai
 
 def test_the_task_is_sized_by_the_environment_and_runs_on_x86(template):
     properties = only(template, "AWS::ECS::TaskDefinition")["Properties"]
-    dev = C.sizing("dev")
+    dev = C.sizing("staging")
     assert (properties["Cpu"], properties["Memory"]) == (str(dev.cpu), str(dev.memory))
     assert properties["RuntimePlatform"]["CpuArchitecture"] == "X86_64"
 
@@ -123,7 +125,12 @@ def test_the_harness_grants_are_attached_to_the_task_role_scoped_to_the_resolved
 
 
 def attributes(resource: dict) -> dict[str, str]:
-    return {a["Key"]: a["Value"] for a in resource["Properties"].get("LoadBalancerAttributes", resource["Properties"].get("TargetGroupAttributes", []))}
+    return {
+        a["Key"]: a["Value"]
+        for a in resource["Properties"].get(
+            "LoadBalancerAttributes", resource["Properties"].get("TargetGroupAttributes", [])
+        )
+    }
 
 
 def ingress_rules(template: Template) -> list[dict]:
@@ -135,7 +142,11 @@ def ingress_rules(template: Template) -> list[dict]:
 
 
 def logical_id(template: Template, kind: str, description: str) -> str:
-    (found,) = [k for k, r in template.find_resources(kind).items() if description in r["Properties"].get("GroupDescription", "")]
+    (found,) = [
+        k
+        for k, r in template.find_resources(kind).items()
+        if description in r["Properties"].get("GroupDescription", "")
+    ]
     return found
 
 
@@ -158,7 +169,9 @@ def test_the_listener_is_plain_http_inside_the_network_and_nothing_is_open_to_th
 def test_the_load_balancer_admits_only_the_cloudfront_prefix_list(template):
     alb_sg = logical_id(template, "AWS::EC2::SecurityGroup", "load balancer")
     from_prefix = [r for r in ingress_rules(template) if r.get("SourcePrefixListId")]
-    assert [(r["SourcePrefixListId"], r["FromPort"], r["ToPort"]) for r in from_prefix] == [(INPUTS.cloudfront_prefix_list, 80, 80)]
+    assert [(r["SourcePrefixListId"], r["FromPort"], r["ToPort"]) for r in from_prefix] == [
+        (INPUTS.cloudfront_prefix_list, 80, 80)
+    ]
     assert [r["GroupId"] for r in from_prefix] == [{"Fn::GetAtt": [alb_sg, "GroupId"]}]
 
 
@@ -166,13 +179,17 @@ def test_the_tasks_admit_only_the_load_balancer_on_the_container_port(template):
     alb_sg = logical_id(template, "AWS::EC2::SecurityGroup", "load balancer")
     service_sg = logical_id(template, "AWS::EC2::SecurityGroup", "API tasks")
     to_tasks = [r for r in ingress_rules(template) if r.get("GroupId") == {"Fn::GetAtt": [service_sg, "GroupId"]}]
-    assert [(r["SourceSecurityGroupId"], r["FromPort"]) for r in to_tasks] == [({"Fn::GetAtt": [alb_sg, "GroupId"]}, 8000)]
+    assert [(r["SourceSecurityGroupId"], r["FromPort"]) for r in to_tasks] == [
+        ({"Fn::GetAtt": [alb_sg, "GroupId"]}, 8000)
+    ]
 
 
 def test_the_target_group_checks_health_and_drains_before_removing_a_task(template):
     group = only(template, "AWS::ElasticLoadBalancingV2::TargetGroup")
     properties = group["Properties"]
-    assert properties["HealthCheckPath"] == "/health" and properties["Port"] == 8000 and properties["TargetType"] == "ip"
+    assert (
+        properties["HealthCheckPath"] == "/health" and properties["Port"] == 8000 and properties["TargetType"] == "ip"
+    )
     assert attributes(group)["deregistration_delay.timeout_seconds"] == "60"
 
 
@@ -193,13 +210,18 @@ def test_the_spa_bucket_is_named_from_the_configuration_and_fully_private(templa
     bucket = only(template, "AWS::S3::Bucket")
     assert bucket["Properties"]["BucketName"] == C.web_bucket
     assert bucket["Properties"]["PublicAccessBlockConfiguration"] == {
-        "BlockPublicAcls": True, "BlockPublicPolicy": True, "IgnorePublicAcls": True, "RestrictPublicBuckets": True,
+        "BlockPublicAcls": True,
+        "BlockPublicPolicy": True,
+        "IgnorePublicAcls": True,
+        "RestrictPublicBuckets": True,
     }
 
 
 def test_the_bucket_requires_tls_and_only_cloudfront_may_read_it(template):
     statements = only(template, "AWS::S3::BucketPolicy")["Properties"]["PolicyDocument"]["Statement"]
-    assert any(s["Effect"] == "Deny" and s["Condition"] == {"Bool": {"aws:SecureTransport": "false"}} for s in statements)
+    assert any(
+        s["Effect"] == "Deny" and s["Condition"] == {"Bool": {"aws:SecureTransport": "false"}} for s in statements
+    )
     readers = [s for s in statements if s["Effect"] == "Allow"]
     assert readers and all(s["Principal"] == {"Service": "cloudfront.amazonaws.com"} for s in readers)
     assert all("AWS:SourceArn" in str(s["Condition"]) or "aws:SourceArn" in str(s["Condition"]) for s in readers)
@@ -250,7 +272,10 @@ def test_exactly_the_two_reserved_prefixes_go_to_the_api(template):
 def test_api_routes_are_never_cached_and_forward_authorization_and_the_query(template, path):
     behavior = behaviors(template)[path]
     assert behavior["CachePolicyId"] == cloudfront.CachePolicy.CACHING_DISABLED.cache_policy_id
-    assert behavior["OriginRequestPolicyId"] == cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER.origin_request_policy_id
+    assert (
+        behavior["OriginRequestPolicyId"]
+        == cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER.origin_request_policy_id
+    )
 
 
 @pytest.mark.parametrize("path", API_PATHS)
@@ -272,7 +297,14 @@ def test_api_routes_reach_the_load_balancer_through_a_vpc_origin_waiting_sixty_s
 
 def test_the_six_outputs_the_deploy_script_reads_exist(template):
     outputs = template.to_json()["Outputs"]
-    assert {"AppPublicUrl", "AppDistributionId", "AppSpaBucket", "AppRepositoryUri", "AppClusterName", "AppServiceName"} <= set(outputs)
+    assert {
+        "AppPublicUrl",
+        "AppDistributionId",
+        "AppSpaBucket",
+        "AppRepositoryUri",
+        "AppClusterName",
+        "AppServiceName",
+    } <= set(outputs)
     assert str(outputs["AppPublicUrl"]["Value"]).startswith("{'Fn::Join': ['', ['https://'")
 
 
@@ -281,8 +313,15 @@ def test_a_second_app_spec_gets_its_own_resources_without_editing_the_stack():
     second = replace(
         first,
         id="Second",
-        api=replace(first.api, repository="other-repo", cluster="other-cluster", service="other-service",
-                    load_balancer="other-alb", log_group="/other/api", jwt_secret_name="other/secret"),
+        api=replace(
+            first.api,
+            repository="other-repo",
+            cluster="other-cluster",
+            service="other-service",
+            load_balancer="other-alb",
+            log_group="/other/api",
+            jwt_secret_name="other/secret",
+        ),
         web=replace(first.web, bucket="other-bucket"),
     )
     template = synth([first, second])
@@ -297,5 +336,45 @@ def test_the_load_balancer_can_only_talk_back_to_the_tasks(template):
     group = template.find_resources("AWS::EC2::SecurityGroup")[alb_sg]["Properties"]
     # CDK writes the "no outbound" default as a rule that matches nothing (255.255.255.255/32).
     assert all(r.get("CidrIp") == "255.255.255.255/32" for r in group.get("SecurityGroupEgress", []))
-    egress = [r["Properties"] for r in template.find_resources("AWS::EC2::SecurityGroupEgress").values() if r["Properties"]["GroupId"] == {"Fn::GetAtt": [alb_sg, "GroupId"]}]
-    assert [(r["DestinationSecurityGroupId"], r["FromPort"]) for r in egress] == [({"Fn::GetAtt": [service_sg, "GroupId"]}, 8000)]
+    egress = [
+        r["Properties"]
+        for r in template.find_resources("AWS::EC2::SecurityGroupEgress").values()
+        if r["Properties"]["GroupId"] == {"Fn::GetAtt": [alb_sg, "GroupId"]}
+    ]
+    assert [(r["DestinationSecurityGroupId"], r["FromPort"]) for r in egress] == [
+        ({"Fn::GetAtt": [service_sg, "GroupId"]}, 8000)
+    ]
+
+
+# --- ECR: immutable version tags, the active marker, and bounded retention ---
+def test_version_tags_are_immutable_except_for_the_reserved_active_marker(template):
+    properties = only(template, "AWS::ECR::Repository")["Properties"]
+    assert properties["ImageTagMutability"] == "IMMUTABLE_WITH_EXCLUSION"
+    assert properties["ImageTagMutabilityExclusionFilters"] == [
+        {"ImageTagMutabilityExclusionFilterType": "WILDCARD", "ImageTagMutabilityExclusionFilterValue": "active"}
+    ]
+
+
+def test_ecr_lifecycle_keeps_the_active_image_then_the_configured_recent_images(template):
+    properties = only(template, "AWS::ECR::Repository")["Properties"]
+    rules = json.loads(properties["LifecyclePolicy"]["LifecyclePolicyText"])["rules"]
+    assert [rule["rulePriority"] for rule in rules] == [1, 2]
+    assert rules[0]["selection"] == {
+        "tagStatus": "tagged",
+        "tagPrefixList": ["active"],
+        "countType": "imageCountMoreThan",
+        "countNumber": 1,
+    }
+    assert rules[1]["selection"] == {
+        "tagStatus": "any",
+        "countType": "imageCountMoreThan",
+        "countNumber": C.image_retention_count,
+    }
+
+
+def test_the_lifecycle_policy_uses_the_configured_image_count():
+    (app_spec,) = app_specs(C, INPUTS)
+    customized = replace(app_spec, api=replace(app_spec.api, image_retention_count=12))
+    properties = only(synth([customized]), "AWS::ECR::Repository")["Properties"]
+    rules = json.loads(properties["LifecyclePolicy"]["LifecyclePolicyText"])["rules"]
+    assert rules[1]["selection"]["countNumber"] == 12

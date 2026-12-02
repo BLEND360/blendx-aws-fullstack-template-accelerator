@@ -29,7 +29,9 @@ from app.tools.registry import Tool, ToolRegistry
 
 ARN = "arn:aws:bedrock-agentcore:us-east-1:123456789012:harness/h-1234567890"
 NOW = datetime(2026, 10, 8, 12, 30, tzinfo=UTC)
-CLOCK_TOOL = Tool("current_time", "Checking the time", "Returns the time.", CurrentTimeInput, make_current_time(lambda: NOW))
+CLOCK_TOOL = Tool(
+    "current_time", "Checking the time", "Returns the time.", CurrentTimeInput, make_current_time(lambda: NOW)
+)
 
 
 class Env:
@@ -38,7 +40,9 @@ class Env:
         self.registry = ToolRegistry([CLOCK_TOOL] if tools is None else tools)
         self.sessions = SessionService(self.store, FakeMemory(), self.registry, allowed_model_ids=list(models))
         harness = AgentCoreHarness(invoker, harness_arn=ARN, endpoint="PROD", turn_timeout_seconds=900)
-        self.turns = TurnService(self.store, harness, self.registry, harness_arn=harness_arn, max_tool_rounds=max_rounds)
+        self.turns = TurnService(
+            self.store, harness, self.registry, harness_arn=harness_arn, max_tool_rounds=max_rounds
+        )
 
     def session(self, owner="alice", **overrides):
         return self.sessions.create(owner, Overrides(**overrides))
@@ -83,7 +87,11 @@ def test_an_unconfigured_harness_is_a_non_retryable_misconfiguration():
     record = env.session()
     with pytest.raises(MisconfiguredError) as raised:
         env.turns.prepare("alice", record.session_id, "hi")
-    assert (raised.value.code, raised.value.retryable, raised.value.http_status) == ("harness_misconfigured", False, 500)
+    assert (raised.value.code, raised.value.retryable, raised.value.http_status) == (
+        "harness_misconfigured",
+        False,
+        500,
+    )
     assert env.invoker.calls == []
 
 
@@ -169,8 +177,22 @@ def test_a_local_tool_is_announced_run_and_its_result_sent_back():
     first, second = env.invoker.calls
     assert second["runtimeSessionId"] == first["runtimeSessionId"]  # the same conversation
     assert second["messages"] == [
-        {"role": "assistant", "content": [{"toolUse": {"toolUseId": "tooluse_1", "name": "current_time", "input": {"format": "unix"}}}]},
-        {"role": "user", "content": [{"toolResult": {"toolUseId": "tooluse_1", "status": "success", "content": [{"text": json.dumps({"time": int(NOW.timestamp())})}]}}]},
+        {
+            "role": "assistant",
+            "content": [{"toolUse": {"toolUseId": "tooluse_1", "name": "current_time", "input": {"format": "unix"}}}],
+        },
+        {
+            "role": "user",
+            "content": [
+                {
+                    "toolResult": {
+                        "toolUseId": "tooluse_1",
+                        "status": "success",
+                        "content": [{"text": json.dumps({"time": int(NOW.timestamp())})}],
+                    }
+                }
+            ],
+        },
     ]
 
 
@@ -185,7 +207,12 @@ def test_the_harness_echoing_our_own_tool_result_is_not_announced_a_second_time(
     events = env.play("what time is it")
     finished = [e for e in events if isinstance(e, ToolFinished)]
     assert len(finished) == 1 and finished[0].status == "success"  # ours, once
-    assert [type(e).__name__ for e in events if not isinstance(e, Delta)] == ["ToolStarted", "ToolInput", "ToolFinished", "Done"]
+    assert [type(e).__name__ for e in events if not isinstance(e, Delta)] == [
+        "ToolStarted",
+        "ToolInput",
+        "ToolFinished",
+        "Done",
+    ]
     assert "".join(e.text for e in events if isinstance(e, Delta)).strip()
     assert len(env.invoker.calls) == 2
 
