@@ -83,7 +83,13 @@ jobs:
         run: npm run test:neutral
       - name: Brand and API base URL boundaries
         run: npm run check:boundaries
-      - run: npm run build
+      - name: Build (placeholder sign-in values; CI checks that the bundle compiles, nothing is deployed)
+        env:
+          VITE_COGNITO_REGION: us-east-1
+          VITE_COGNITO_USER_POOL_ID: us-east-1_ci
+          VITE_COGNITO_APP_CLIENT_ID: ci-placeholder
+          VITE_COGNITO_DOMAIN: ci-placeholder.example.test
+        run: npm run build
 
   harness:
     runs-on: ubuntu-latest
