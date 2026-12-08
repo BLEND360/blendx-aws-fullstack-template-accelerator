@@ -260,6 +260,8 @@ bootstraps CDK, creates the GitHub OIDC provider if needed, deploys that environ
 - repository variables `AWS_DIFF_ROLE_ARN` (staging's diff role) and `AWS_REGION`;
 - in each Environment, `AWS_DEPLOY_ROLE_ARN` and `AWS_REGION`.
 
+Until the repository variable `AWS_DIFF_ROLE_ARN` is set, the deploy job is skipped, so a fresh clone stays green.
+
 Restrict `staging` to branch `develop` and `production` to branch `main`. Require reviewers on `production`, none on
 `staging`.
 

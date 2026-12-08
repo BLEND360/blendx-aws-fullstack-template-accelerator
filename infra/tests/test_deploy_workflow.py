@@ -30,3 +30,10 @@ def test_develop_deploys_to_staging_and_main_to_production():
     assert "branches: [develop, main]" in text
     assert "env_name=production" in text and "env_name=staging" in text
     assert "options: [staging, production]" in text
+
+
+def test_deploy_is_skipped_until_the_repository_variables_exist():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    deploy_job = text.split("\n  deploy:\n", 1)[1]
+    header = deploy_job.split("steps:", 1)[0]
+    assert "if: vars.AWS_DIFF_ROLE_ARN != ''" in header

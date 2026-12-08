@@ -44,6 +44,10 @@ jobs:
 
   deploy:
     needs: [target, tests]
+    # Skipped until the repository variables exist (see "GitHub Actions" in the README), so the template
+    # itself, which deploys nowhere, stays green. Environment variables are not visible to a job-level `if`,
+    # so this reads the repository-level variable that bootstrap.py also asks for.
+    if: vars.AWS_DIFF_ROLE_ARN != ''
     runs-on: ubuntu-latest
     timeout-minutes: 90
     concurrency:
