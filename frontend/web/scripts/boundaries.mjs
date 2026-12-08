@@ -8,12 +8,33 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 const SKIP_DIRS = new Set([
-  "node_modules", "dist", ".git", ".kiro", ".claude", ".venv", "cdk.out",
-  "__pycache__", ".pytest_cache", ".agents",
+  "node_modules",
+  "dist",
+  ".git",
+  ".kiro",
+  ".claude",
+  ".venv",
+  "cdk.out",
+  "__pycache__",
+  ".pytest_cache",
+  ".agents",
 ]);
 const SKIP_FILES = new Set(["uv.lock", "package-lock.json"]);
 const TEXT_EXT = new Set([
-  ".ts", ".tsx", ".js", ".mjs", ".css", ".html", ".json", ".toml", ".py", ".md", ".yml", ".yaml", ".env", "",
+  ".ts",
+  ".tsx",
+  ".js",
+  ".mjs",
+  ".css",
+  ".html",
+  ".json",
+  ".toml",
+  ".py",
+  ".md",
+  ".yml",
+  ".yaml",
+  ".env",
+  "",
 ]);
 const BRAND_EXT = new Set([".ts", ".tsx", ".css", ".html"]);
 
@@ -55,7 +76,11 @@ export function scan(root) {
 
     const isSelf = SELF.some((p) => file.startsWith(p));
     const brandScope =
-      !isSelf && file.startsWith(WEB) && BRAND_EXT.has(ext) && !file.startsWith(TOKENS) && !file.startsWith(NEUTRAL_TOKENS);
+      !isSelf &&
+      file.startsWith(WEB) &&
+      BRAND_EXT.has(ext) &&
+      !file.startsWith(TOKENS) &&
+      !file.startsWith(NEUTRAL_TOKENS);
     const urlScope = !isSelf;
     if (!brandScope && !urlScope) continue;
 
@@ -66,7 +91,8 @@ export function scan(root) {
         if (HEX.test(text) || COLOR_FN.test(text)) report("brand-literal: color value outside src/tokens");
         if (FONT_FAMILY.test(text)) report("brand-literal: font family outside src/tokens");
         for (const match of text.matchAll(IMPORT_SPECIFIER)) {
-          if (TOKENS_INTERNAL.test(match[1])) report(`tokens-internal: import "${match[1]}" (use the tokens entry point)`);
+          if (TOKENS_INTERNAL.test(match[1]))
+            report(`tokens-internal: import "${match[1]}" (use the tokens entry point)`);
         }
       }
       if (urlScope && API_BASE_URL.test(text)) report("api-base-url: the SPA must not define or read an API base URL");

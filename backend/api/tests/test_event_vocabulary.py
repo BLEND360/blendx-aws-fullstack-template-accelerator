@@ -7,7 +7,12 @@ from app.core import models
 
 def test_vocabulary_is_exactly_these_six_names():
     assert sorted(models.TURN_EVENT_NAMES.values()) == [
-        "delta", "done", "error", "tool_finished", "tool_input", "tool_started",
+        "delta",
+        "done",
+        "error",
+        "tool_finished",
+        "tool_input",
+        "tool_started",
     ]
 
 

@@ -13,7 +13,9 @@ class NetworkStack(Stack):
     to the VPC also stops this one being deleted while the app uses it.
     """
 
-    def __init__(self, scope: Construct, construct_id: str, specs: list[NetworkSpec], nat_gateways: int, **kwargs) -> None:
+    def __init__(
+        self, scope: Construct, construct_id: str, specs: list[NetworkSpec], nat_gateways: int, **kwargs
+    ) -> None:
         super().__init__(scope, construct_id, **kwargs)
         self.vpcs: dict[str, ec2.Vpc] = {}
         for spec in specs:
@@ -28,7 +30,9 @@ class NetworkStack(Stack):
                     ec2.SubnetConfiguration(
                         name="public", subnet_type=ec2.SubnetType.PUBLIC, cidr_mask=24, map_public_ip_on_launch=False
                     ),
-                    ec2.SubnetConfiguration(name="private", subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS, cidr_mask=22),
+                    ec2.SubnetConfiguration(
+                        name="private", subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS, cidr_mask=22
+                    ),
                 ],
                 # Free, and keeps DynamoDB and S3 (image layers) traffic off the NAT gateways.
                 gateway_endpoints={

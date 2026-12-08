@@ -16,9 +16,7 @@ logger = get_logger(__name__)
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if not settings.use_dynamodb:
         # Right for one process, wrong for two tasks (each would see only its own) and lost on restart.
-        logger.warning(
-            "data_store_in_memory", detail="Sessions and items are held in this process; local use only."
-        )
+        logger.warning("data_store_in_memory", detail="Sessions and items are held in this process; local use only.")
     if settings.replay_enabled:
         logger.warning("harness_replay_enabled", detail="Turns are answered with recorded streams, not a live harness.")
     elif settings.harness_replay:

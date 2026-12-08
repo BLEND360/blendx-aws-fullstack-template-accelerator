@@ -20,7 +20,11 @@ STARTER_HARNESS_REFERENCES = (
 
 
 def app_files():
-    return [p for p in APP.rglob("*") if p.is_file() and p.suffix in {".py", ".json", ".toml", ".md"} and "__pycache__" not in p.parts]
+    return [
+        p
+        for p in APP.rglob("*")
+        if p.is_file() and p.suffix in {".py", ".json", ".toml", ".md"} and "__pycache__" not in p.parts
+    ]
 
 
 def test_nothing_in_the_app_references_the_starter_harness_project():
@@ -39,9 +43,9 @@ def test_the_app_does_not_import_the_infra_or_scripts_projects():
             continue
         for line in path.read_text(encoding="utf-8").splitlines():
             stripped = line.strip()
-            assert not stripped.startswith(("import infra", "from infra", "import scripts", "from scripts", "import harness ", "from harness ")), (
-                f"{path.relative_to(APP)}: {stripped}"
-            )
+            assert not stripped.startswith(
+                ("import infra", "from infra", "import scripts", "from scripts", "import harness ", "from harness ")
+            ), f"{path.relative_to(APP)}: {stripped}"
 
 
 def test_the_layering_contracts_this_design_relies_on_are_still_declared():

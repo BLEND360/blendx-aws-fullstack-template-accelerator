@@ -138,11 +138,13 @@ def test_replay_is_off_by_default(monkeypatch):
 
 
 def test_replay_is_on_when_asked_for_outside_a_deployed_task(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "local")
     monkeypatch.setenv("HARNESS_REPLAY", "true")
     assert config.load_settings().replay_enabled is True
 
 
 def test_a_deployed_task_ignores_the_setting(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "local")
     monkeypatch.setenv("HARNESS_REPLAY", "true")
     monkeypatch.setenv("ECS_CONTAINER_METADATA_URI_V4", "http://169.254.170.2/v4/abc")
     loaded = config.load_settings()
@@ -150,7 +152,15 @@ def test_a_deployed_task_ignores_the_setting(monkeypatch):
 
 
 # ----------------------------------------- through the API -----------------------------------------
-CACHED = ("session_store", "replay_memory", "harness_memory", "harness", "turn_service", "session_service", "history_service")
+CACHED = (
+    "session_store",
+    "replay_memory",
+    "harness_memory",
+    "harness",
+    "turn_service",
+    "session_service",
+    "history_service",
+)
 
 
 def reset_wiring():

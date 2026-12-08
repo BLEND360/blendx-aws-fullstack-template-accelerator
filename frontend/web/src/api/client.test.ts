@@ -129,7 +129,10 @@ test("paths outside /api and /auth do not compile", () => {
 describe("apiOpenStream", () => {
   test("sends the token and asks for an event stream, then hands over the response untouched", async () => {
     session.setToken("tok");
-    const body = new Response("event: done\ndata: {}\n\n", { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    const body = new Response("event: done\ndata: {}\n\n", {
+      status: 200,
+      headers: { "Content-Type": "text/event-stream" },
+    });
     fetchMock.mockResolvedValue(body);
     const response = await apiOpenStream("/api/v1/sessions/s1/messages", { method: "POST", body: { text: "hi" } });
     const [url, init] = fetchMock.mock.calls[0];
@@ -163,7 +166,10 @@ describe("apiOpenStream", () => {
 
   test("a network failure and an abort behave as they do for apiFetch", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
-    expect(await failure(apiOpenStream("/api/v1/sessions/x/messages"))).toMatchObject({ code: "network_error", retryable: true });
+    expect(await failure(apiOpenStream("/api/v1/sessions/x/messages"))).toMatchObject({
+      code: "network_error",
+      retryable: true,
+    });
 
     const controller = new AbortController();
     controller.abort();

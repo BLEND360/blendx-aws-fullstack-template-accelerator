@@ -56,7 +56,9 @@ def test_a_tool_the_harness_ran_itself_is_reflected_with_its_result():
     events = run(fixture("managed_tool"))
     assert events[0] == ToolCallStarted("tooluse_g", "lookup_order")
     assert events[1] == ToolCallReady("tooluse_g", "lookup_order", {"id": 7})
-    assert events[2] == ManagedToolResult("tooluse_g", "lookup_order", "success", {"content": [{"json": {"state": "shipped"}}]})
+    assert events[2] == ManagedToolResult(
+        "tooluse_g", "lookup_order", "success", {"content": [{"json": {"state": "shipped"}}]}
+    )
     assert events[-1] == TurnEnded(needs_tools=False)  # a managed result does not ask the caller to run anything
 
 
@@ -73,7 +75,12 @@ def test_a_marker_split_across_fragments_never_reaches_the_text():
 
 
 def test_text_held_back_by_the_filter_is_released_before_the_end():
-    events = run([{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"text": "a <|DS"}}}, {"messageStop": {"stopReason": "end_turn"}}])
+    events = run(
+        [
+            {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"text": "a <|DS"}}},
+            {"messageStop": {"stopReason": "end_turn"}},
+        ]
+    )
     assert [e.text for e in events if isinstance(e, TextDelta)] == ["a ", "<|DS"]
     assert events[-1] == TurnEnded(needs_tools=False)
 
@@ -101,7 +108,9 @@ def test_tool_use_asks_the_caller_to_run_tools():
     assert run(stream_of("tool_use")) == [TurnEnded(needs_tools=True)]
 
 
-@pytest.mark.parametrize("reason", ["timeout_exceeded", "interrupted", "partial_turn", "malformed_model_output", "malformed_tool_use"])
+@pytest.mark.parametrize(
+    "reason", ["timeout_exceeded", "interrupted", "partial_turn", "malformed_model_output", "malformed_tool_use"]
+)
 def test_these_stop_reasons_are_retryable_availability_errors(reason):
     with pytest.raises(AppError) as raised:
         run(stream_of(reason))

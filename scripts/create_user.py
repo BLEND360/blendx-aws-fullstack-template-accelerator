@@ -26,12 +26,13 @@ from awsutil import DeployError, check_account, cli, load_config, outputs  # noq
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("email")
+    parser.add_argument("--env", required=True, help="the environment to act on: staging or production")
     parser.add_argument("--name", default="")
     parser.add_argument("--group", default="admin", choices=["admin", "user"])
     parser.add_argument("--password", default="", help="visible in the shell history; leave it out to be asked")
     args = parser.parse_args()
 
-    c = load_config()
+    c = load_config(args.env)
     session = boto3.Session(region_name=c.aws_region)
     check_account(c, session)
 

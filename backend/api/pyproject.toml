@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "FastAPI service"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.115",
+    "fastapi>=0.135",
     "uvicorn[standard]>=0.32",
     "pydantic-settings>=2.6",
     # [crt]: botocore's login/SSO credential provider needs it; without it a
@@ -19,12 +19,18 @@ dev = [
     "httpx>=0.27",
     "import-linter>=2.1",
     "moto[dynamodb]>=5",
+    "black>=26.10.1",
+    "isort>=9.0.2",
+    "flake8>=7.5.0",
+    "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
 ]
 
 [tool.uv]
 package = false
 
 [tool.pytest.ini_options]
+markers = ["unit: no AWS or network; every test in this project is marked unit"]
 pythonpath = ["."]
 
 # The layering in the root README (Architecture), enforced: `uv run lint-imports`.
@@ -66,3 +72,19 @@ name = "Services use ports, never adapters"
 type = "forbidden"
 source_modules = ["app.services"]
 forbidden_modules = ["app.harness", "app.tools", "app.repositories", "app.clients"]
+
+# Formatting and types for the service code (pre-commit and CI run them; see the root .pre-commit-config.yaml).
+[tool.black]
+line-length = 120
+target-version = ["py312"]
+
+[tool.isort]
+profile = "black"
+line_length = 120
+
+[tool.mypy]
+python_version = "3.12"
+# Third-party packages used here are not all typed; their imports are trusted instead of stubbed.
+ignore_missing_imports = true
+warn_unused_ignores = true
+files = ["app"]

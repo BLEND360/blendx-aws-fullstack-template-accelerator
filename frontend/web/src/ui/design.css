@@ -18,7 +18,8 @@
   --radius-md: 14px;
   --radius-lg: 18px;
   --shadow-sm: 0 1px 2px color-mix(in srgb, var(--ant-color-text) 6%, transparent);
-  --shadow-md: 0 1px 2px color-mix(in srgb, var(--ant-color-text) 5%, transparent),
+  --shadow-md:
+    0 1px 2px color-mix(in srgb, var(--ant-color-text) 5%, transparent),
     0 8px 24px color-mix(in srgb, var(--ant-color-text) 7%, transparent);
 
   --space-1: 4px;
@@ -91,7 +92,9 @@
   border-radius: var(--radius-sm);
   font-size: 14px;
   font-weight: 500;
-  transition: background var(--ease), color var(--ease);
+  transition:
+    background var(--ease),
+    color var(--ease);
 }
 
 /* the small underline antd draws: the soft background already says which tab is active */
@@ -207,7 +210,11 @@
 }
 
 .app-shell .ant-btn {
-  transition: background var(--ease), border-color var(--ease), color var(--ease), box-shadow var(--ease),
+  transition:
+    background var(--ease),
+    border-color var(--ease),
+    color var(--ease),
+    box-shadow var(--ease),
     transform var(--ease);
 }
 
@@ -230,7 +237,10 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
-  transition: border-color var(--ease), box-shadow var(--ease), transform var(--ease);
+  transition:
+    border-color var(--ease),
+    box-shadow var(--ease),
+    transform var(--ease);
 }
 
 a.card,

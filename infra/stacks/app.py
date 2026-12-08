@@ -17,6 +17,7 @@ from stacks.network import import_vpc
 
 # What the service runs while no image has been pushed: never pulled, because it has no tasks then.
 PLACEHOLDER_TAG = "pending"
+ACTIVE_IMAGE_TAG = "active"
 JWT_SECRET_VARIABLE = "AUTH_JWT_SECRET"
 # A client-side route (/chat, /items/3) has no file behind it: serve the entry page and let the router
 # take over. Files have an extension, so they are left alone. Done here, not as distribution-level error
@@ -58,7 +59,26 @@ class AppStack(Stack):
         private = ec2.SubnetSelection(subnets=vpc.private_subnets)
 
         repository = ecr.Repository(
-            scope, "Repository", repository_name=api.repository, removal_policy=RemovalPolicy.RETAIN, image_scan_on_push=True
+            scope,
+            "Repository",
+            repository_name=api.repository,
+            removal_policy=RemovalPolicy.RETAIN,
+            image_scan_on_push=True,
+            image_tag_mutability=ecr.TagMutability.IMMUTABLE_WITH_EXCLUSION,
+            image_tag_mutability_exclusion_filters=[ecr.ImageTagMutabilityExclusionFilter.wildcard(ACTIVE_IMAGE_TAG)],
+            lifecycle_rules=[
+                ecr.LifecycleRule(
+                    description="Keep the image currently used by the ECS service",
+                    max_image_count=1,
+                    tag_status=ecr.TagStatus.TAGGED,
+                    tag_prefix_list=[ACTIVE_IMAGE_TAG],
+                ),
+                ecr.LifecycleRule(
+                    description="Keep the configured number of recent images",
+                    max_image_count=api.image_retention_count,
+                    tag_status=ecr.TagStatus.ANY,
+                ),
+            ],
         )
         cluster = ecs.Cluster(scope, "Cluster", cluster_name=api.cluster, vpc=vpc)
 
@@ -76,7 +96,11 @@ class AppStack(Stack):
             removal_policy=RemovalPolicy.RETAIN,
         )
         log_group = logs.LogGroup(
-            scope, "Logs", log_group_name=api.log_group, retention=api.log_retention, removal_policy=RemovalPolicy.DESTROY
+            scope,
+            "Logs",
+            log_group_name=api.log_group,
+            retention=api.log_retention,
+            removal_policy=RemovalPolicy.DESTROY,
         )
 
         task_definition = ecs.FargateTaskDefinition(
@@ -113,18 +137,27 @@ class AppStack(Stack):
             min_healthy_percent=100,
             max_healthy_percent=200,
             circuit_breaker=ecs.DeploymentCircuitBreaker(rollback=True),
-            enable_execute_command=True,  # operators open a shell in a task; the task role carries the SSM permissions for it
+            # operators open a shell in a task; the task role carries the SSM permissions for it
+            enable_execute_command=True,
             health_check_grace_period=Duration.seconds(60),  # the container needs a moment before /health answers
         )
 
-    def _load_balancer(self, scope: Construct, spec: AppSpec, vpc: ec2.IVpc, service: ecs.FargateService) -> elbv2.ApplicationLoadBalancer:
+    def _load_balancer(
+        self, scope: Construct, spec: AppSpec, vpc: ec2.IVpc, service: ecs.FargateService
+    ) -> elbv2.ApplicationLoadBalancer:
         """Internal, in the private subnets. Its only way in is CloudFront's VPC origin."""
         api = spec.api
         # No outbound by default: the rule to the tasks is added when they register as targets.
         security_group = ec2.SecurityGroup(
-            scope, "LoadBalancerSg", vpc=vpc, description="The internal load balancer: CloudFront only.", allow_all_outbound=False
+            scope,
+            "LoadBalancerSg",
+            vpc=vpc,
+            description="The internal load balancer: CloudFront only.",
+            allow_all_outbound=False,
         )
-        security_group.add_ingress_rule(ec2.Peer.prefix_list(api.cloudfront_prefix_list), ec2.Port.tcp(80), "CloudFront VPC origin")
+        security_group.add_ingress_rule(
+            ec2.Peer.prefix_list(api.cloudfront_prefix_list), ec2.Port.tcp(80), "CloudFront VPC origin"
+        )
         load_balancer = elbv2.ApplicationLoadBalancer(
             scope,
             "LoadBalancer",
@@ -162,18 +195,27 @@ class AppStack(Stack):
         associations = []
         if web.spa_fallback:
             rewrite = cloudfront.Function(
-                scope, "SpaRewrite", code=cloudfront.FunctionCode.from_inline(SPA_REWRITE), runtime=cloudfront.FunctionRuntime.JS_2_0
+                scope,
+                "SpaRewrite",
+                code=cloudfront.FunctionCode.from_inline(SPA_REWRITE),
+                runtime=cloudfront.FunctionRuntime.JS_2_0,
             )
-            associations.append(cloudfront.FunctionAssociation(function=rewrite, event_type=cloudfront.FunctionEventType.VIEWER_REQUEST))
+            associations.append(
+                cloudfront.FunctionAssociation(function=rewrite, event_type=cloudfront.FunctionEventType.VIEWER_REQUEST)
+            )
         default_behavior = cloudfront.BehaviorOptions(
             origin=origins.S3BucketOrigin.with_origin_access_control(bucket),
             viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
             cache_policy=cloudfront.CachePolicy.CACHING_OPTIMIZED,
             function_associations=associations,
         )
-        return cloudfront.Distribution(scope, "Distribution", default_behavior=default_behavior, default_root_object="index.html")
+        return cloudfront.Distribution(
+            scope, "Distribution", default_behavior=default_behavior, default_root_object="index.html"
+        )
 
-    def _api_routes(self, distribution: cloudfront.Distribution, spec: AppSpec, load_balancer: elbv2.ApplicationLoadBalancer) -> None:
+    def _api_routes(
+        self, distribution: cloudfront.Distribution, spec: AppSpec, load_balancer: elbv2.ApplicationLoadBalancer
+    ) -> None:
         """Send the API's prefixes to the internal load balancer, untouched: same path, same method."""
         origin = origins.VpcOrigin.with_application_load_balancer(
             load_balancer,

@@ -27,8 +27,14 @@ class Jwks:
 
 def token(key=KEY, **overrides):
     claims = {
-        "iss": ISSUER, "aud": CLIENT, "sub": "u-1", "token_use": "id", "email": "u@example.test",
-        "name": "U One", "cognito:groups": ["admin"], "exp": int(time.time()) + 600,
+        "iss": ISSUER,
+        "aud": CLIENT,
+        "sub": "u-1",
+        "token_use": "id",
+        "email": "u@example.test",
+        "name": "U One",
+        "cognito:groups": ["admin"],
+        "exp": int(time.time()) + 600,
     }
     claims.update(overrides)
     return jwt.encode({k: v for k, v in claims.items() if v is not None}, key, algorithm="RS256", headers={"kid": "k1"})
@@ -40,7 +46,12 @@ def verifier(jwks=None):
 
 def test_valid_token_yields_the_identity():
     identity = verifier().verify(token())
-    assert (identity.subject, identity.email, identity.name, identity.groups) == ("u-1", "u@example.test", "U One", ("admin",))
+    assert (identity.subject, identity.email, identity.name, identity.groups) == (
+        "u-1",
+        "u@example.test",
+        "U One",
+        ("admin",),
+    )
 
 
 def test_no_groups_claim_means_no_groups():

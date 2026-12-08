@@ -9,7 +9,7 @@ the history still works after a reload.
 """
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 
 from app.core.models import HarnessEvent, HarnessRequest, MemoryRef, TextDelta, TurnEnded
@@ -40,7 +40,7 @@ class ReplayHarness:
         name = TOOL_TURN if "tool" in text.lower() else TEXT_TURN
         return fixtures.load(name)[0], text
 
-    async def invoke(self, request: HarnessRequest) -> AsyncIterator[HarnessEvent]:
+    async def invoke(self, request: HarnessRequest) -> AsyncGenerator[HarnessEvent, None]:
         stream, user_text = self._pick(request)
         if user_text is not None:
             self._remember(request.memory, "USER", user_text)

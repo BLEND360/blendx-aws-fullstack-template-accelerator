@@ -11,7 +11,8 @@ beforeEach(() => {
   session.onUnauthorized(null);
 });
 
-const TEXT = sseBlock("delta", { text: "wörld ✓ " }) + SSE_PING + sseBlock("delta", { text: "ok" }) + sseBlock("done", {});
+const TEXT =
+  sseBlock("delta", { text: "wörld ✓ " }) + SSE_PING + sseBlock("delta", { text: "ok" }) + sseBlock("done", {});
 
 async function run(signal = new AbortController().signal) {
   const events: TurnEvent[] = [];
@@ -31,10 +32,12 @@ test("posts the message to the session's messages route and delivers the events 
 });
 
 test("the same events however the body is chunked, including a character cut in half", async () => {
-  const reference = (await (async () => {
-    fetchMock.mockResolvedValue(streamResponse([TEXT]));
-    return run();
-  })()).events;
+  const reference = (
+    await (async () => {
+      fetchMock.mockResolvedValue(streamResponse([TEXT]));
+      return run();
+    })()
+  ).events;
 
   const bytes = new TextEncoder().encode(TEXT);
   for (let cut = 0; cut <= bytes.length; cut++) {
@@ -47,7 +50,10 @@ test("the same events however the body is chunked, including a character cut in 
 
 test("an error event ends the turn as an error and is delivered", async () => {
   fetchMock.mockResolvedValue(
-    streamResponse([sseBlock("delta", { text: "Working" }), sseBlock("error", { code: "harness_unavailable", retryable: true, requestId: "rid-1" })]),
+    streamResponse([
+      sseBlock("delta", { text: "Working" }),
+      sseBlock("error", { code: "harness_unavailable", retryable: true, requestId: "rid-1" }),
+    ]),
   );
   const { end, events } = await run();
   expect(end).toBe("error");
@@ -77,13 +83,20 @@ test("nothing after the terminal event is delivered", async () => {
 
 test("a refusal before the stream is an ApiError and delivers no events", async () => {
   fetchMock.mockResolvedValue(
-    new Response(JSON.stringify({ error: { code: "validation_error", message: "The request is not valid.", retryable: false, requestId: "rid-v" } }), {
-      status: 422,
-      headers: { "Content-Type": "application/json" },
-    }),
+    new Response(
+      JSON.stringify({
+        error: { code: "validation_error", message: "The request is not valid.", retryable: false, requestId: "rid-v" },
+      }),
+      {
+        status: 422,
+        headers: { "Content-Type": "application/json" },
+      },
+    ),
   );
   const events: TurnEvent[] = [];
-  const error = await streamTurn("s1", " ", new AbortController().signal, (e) => events.push(e)).catch((e: unknown) => e);
+  const error = await streamTurn("s1", " ", new AbortController().signal, (e) => events.push(e)).catch(
+    (e: unknown) => e,
+  );
   expect(error).toBeInstanceOf(ApiError);
   expect(error).toMatchObject({ status: 422, code: "validation_error", requestId: "rid-v" });
   expect(events).toEqual([]);
@@ -92,14 +105,18 @@ test("a refusal before the stream is an ApiError and delivers no events", async 
 test("a 401 reaches the session handler like for any other request", async () => {
   const handler = vi.fn();
   session.onUnauthorized(handler);
-  fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: { code: "auth_invalid_token", message: "Sign in again." } }), { status: 401 }));
+  fetchMock.mockResolvedValue(
+    new Response(JSON.stringify({ error: { code: "auth_invalid_token", message: "Sign in again." } }), { status: 401 }),
+  );
   await streamTurn("s1", "hi", new AbortController().signal, () => {}).catch(() => {});
   expect(handler).toHaveBeenCalledOnce();
 });
 
 test("aborting while the stream is open rejects with the abort", async () => {
   const controller = new AbortController();
-  fetchMock.mockImplementation((_url, init) => Promise.resolve(hangingResponse(sseBlock("delta", { text: "a" }), init?.signal)));
+  fetchMock.mockImplementation((_url, init) =>
+    Promise.resolve(hangingResponse(sseBlock("delta", { text: "a" }), init?.signal)),
+  );
   const events: TurnEvent[] = [];
   const pending = streamTurn("s1", "hi", controller.signal, (e) => events.push(e));
   await vi.waitFor(() => expect(events).toHaveLength(1));

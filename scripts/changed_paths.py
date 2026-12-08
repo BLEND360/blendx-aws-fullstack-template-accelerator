@@ -54,7 +54,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--env", required=True)
     args = parser.parse_args()
-    c = load_config()
+    c = load_config(args.env)
     c.sizing(args.env)
     session = boto3.Session(region_name=c.aws_region)
     check_account(c, session)

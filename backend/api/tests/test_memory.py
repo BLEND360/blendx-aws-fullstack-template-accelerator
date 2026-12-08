@@ -93,7 +93,10 @@ def test_the_text_is_unwrapped_from_the_message_the_harness_stores():
         event("1#a", "USER", wrapped("user", {"text": "What time is it?"})),
         event("2#b", "ASSISTANT", wrapped("assistant", {"text": "It is "}, {"text": "late."})),
     ]
-    assert [e.text for e in memory_with(FakeControl(), FakeData([page])).list_events(MEM)] == ["What time is it?", "It is late."]
+    assert [e.text for e in memory_with(FakeControl(), FakeData([page])).list_events(MEM)] == [
+        "What time is it?",
+        "It is late.",
+    ]
 
 
 def test_a_message_that_is_only_a_tool_call_or_result_has_no_text():
@@ -106,14 +109,23 @@ def test_a_message_that_is_only_a_tool_call_or_result_has_no_text():
 
 def test_text_that_is_not_a_wrapped_message_is_kept_as_it_is():
     page = [event("1#a", "USER", "plain words"), event("2#b", "USER", '{"not": "a message"}')]
-    assert [e.text for e in memory_with(FakeControl(), FakeData([page])).list_events(MEM)] == ["plain words", '{"not": "a message"}']
+    assert [e.text for e in memory_with(FakeControl(), FakeData([page])).list_events(MEM)] == [
+        "plain words",
+        '{"not": "a message"}',
+    ]
 
 
 def test_timestamps_are_reported_in_utc_whatever_zone_boto_returned_them_in():
     from datetime import datetime, timedelta, timezone
 
     local = datetime(2026, 10, 9, 11, 10, 11, tzinfo=timezone(timedelta(hours=-5)))
-    page = [{"eventId": "1#a", "eventTimestamp": local, "payload": [{"conversational": {"role": "USER", "content": {"text": "hi"}}}]}]
+    page = [
+        {
+            "eventId": "1#a",
+            "eventTimestamp": local,
+            "payload": [{"conversational": {"role": "USER", "content": {"text": "hi"}}}],
+        }
+    ]
     (reduced,) = memory_with(FakeControl(), FakeData([page])).list_events(MEM)
     assert reduced.timestamp == "2026-10-09T16:10:11+00:00"
 

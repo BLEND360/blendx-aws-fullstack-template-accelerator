@@ -41,5 +41,3 @@ class SessionTokenCodec:
         except jwt.PyJWTError as exc:
             raise InvalidTokenError(detail=f"session token rejected: {type(exc).__name__}") from exc
         return SessionClaims(p["sub"], p.get("email", ""), p.get("name", ""), tuple(p.get("roles", ())))
-
-

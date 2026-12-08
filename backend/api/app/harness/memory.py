@@ -75,10 +75,14 @@ class AgentCoreMemory:
     def _discover(self) -> str:
         if not self._harness_arn:
             raise MisconfiguredError(
-                "Conversation history is not set up for this deployment.", dependency=MEMORY, detail="HARNESS_ARN is empty"
+                "Conversation history is not set up for this deployment.",
+                dependency=MEMORY,
+                detail="HARNESS_ARN is empty",
             )
         try:
-            harness = self._factory("bedrock-agentcore-control").get_harness(harnessId=self._harness_arn.rsplit("/", 1)[-1])
+            harness = self._factory("bedrock-agentcore-control").get_harness(
+                harnessId=self._harness_arn.rsplit("/", 1)[-1]
+            )
         except Exception as exc:  # noqa: BLE001 - classified into a client-safe AppError
             raise classify_aws_error(exc, dependency=MEMORY) from exc
         configuration = harness["harness"].get("memory") or {}
@@ -137,9 +141,15 @@ class AgentCoreMemory:
         for event_id in event_ids:
             try:
                 data.delete_event(
-                    memoryId=self._memory(), actorId=memory.actor_id, sessionId=memory.runtime_session_id, eventId=event_id
+                    memoryId=self._memory(),
+                    actorId=memory.actor_id,
+                    sessionId=memory.runtime_session_id,
+                    eventId=event_id,
                 )
             except Exception as exc:  # noqa: BLE001 - classified into a client-safe AppError
-                if isinstance(exc, ClientError) and exc.response.get("Error", {}).get("Code") == "ResourceNotFoundException":
+                if (
+                    isinstance(exc, ClientError)
+                    and exc.response.get("Error", {}).get("Code") == "ResourceNotFoundException"
+                ):
                     continue  # deleted meanwhile (a concurrent retry): the goal is met
                 raise classify_aws_error(exc, dependency=MEMORY) from exc

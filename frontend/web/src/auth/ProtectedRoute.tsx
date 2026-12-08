@@ -15,11 +15,7 @@ export function ProtectedRoute() {
       return <LoadingIndicator />;
     case "anonymous":
       return (
-        <Navigate
-          to="/login"
-          replace
-          state={{ from: `${location.pathname}${location.search}${location.hash}` }}
-        />
+        <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}${location.hash}` }} />
       );
     case "failed":
       return (

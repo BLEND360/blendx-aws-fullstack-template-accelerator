@@ -10,8 +10,7 @@ vi.mock("../../api/turns", () => ({ streamTurn: vi.fn() }));
 const stream = vi.mocked(streamTurn);
 
 type Script = (emit: (e: TurnEvent) => void, signal: AbortSignal) => Promise<TurnEnd>;
-const script = (fn: Script) =>
-  stream.mockImplementationOnce((_id, _text, signal, onEvent) => fn(onEvent, signal));
+const script = (fn: Script) => stream.mockImplementationOnce((_id, _text, signal, onEvent) => fn(onEvent, signal));
 
 const apiError = (status: number, code: string, retryable = false) =>
   new ApiError({ status, code, message: `${code} happened.`, retryable, requestId: "rid-x" });
@@ -42,7 +41,16 @@ test("a turn shows the message at once, streams the answer and ends idle", async
 
 test("a message cannot be sent while another turn is running", async () => {
   let release: () => void = () => {};
-  script((emit) => new Promise<TurnEnd>((resolve) => (release = () => { emit({ type: "done" }); resolve("done"); })));
+  script(
+    (emit) =>
+      new Promise<TurnEnd>(
+        (resolve) =>
+          (release = () => {
+            emit({ type: "done" });
+            resolve("done");
+          }),
+      ),
+  );
   const { result } = setup();
   act(() => result.current.send("first"));
   act(() => result.current.send("second"));
@@ -74,7 +82,9 @@ test("a refusal before the stream fails the turn with the API's own error", asyn
   const { result } = setup();
   act(() => result.current.send("hi"));
   await waitFor(() => expect(result.current.state.turn.phase).toBe("failed"));
-  expect(result.current.state.turn).toMatchObject({ failure: { kind: "api", error: { code: "validation_error", requestId: "rid-x" } } });
+  expect(result.current.state.turn).toMatchObject({
+    failure: { kind: "api", error: { code: "validation_error", requestId: "rid-x" } },
+  });
 });
 
 test("a 404 means the conversation is gone: it is reported and forgotten", async () => {
@@ -102,7 +112,9 @@ test("an error event keeps what arrived and carries code, retryability and reque
   const { result } = setup();
   act(() => result.current.send("hi"));
   await waitFor(() => expect(result.current.state.turn.phase).toBe("failed"));
-  expect(result.current.state.turn).toMatchObject({ failure: { kind: "stream", code: "harness_unavailable", retryable: true, requestId: "rid-7" } });
+  expect(result.current.state.turn).toMatchObject({
+    failure: { kind: "stream", code: "harness_unavailable", retryable: true, requestId: "rid-7" },
+  });
   expect(result.current.state.items.at(-1)).toMatchObject({ text: "so far" });
 });
 
@@ -120,7 +132,9 @@ test("retrying sends the same message again, shows it once, and replaces the fai
   act(() => result.current.retry());
   await waitFor(() => expect(result.current.state.turn.phase).toBe("idle"));
   expect(stream.mock.calls.map((c) => c[1])).toEqual(["question", "question"]);
-  expect(result.current.state.items.map((i) => (i.kind === "user" || i.kind === "assistant" ? i.text : i.callId))).toEqual(["question", "fixed"]);
+  expect(
+    result.current.state.items.map((i) => (i.kind === "user" || i.kind === "assistant" ? i.text : i.callId)),
+  ).toEqual(["question", "fixed"]);
 });
 
 test("retry does nothing when no turn has failed", () => {
@@ -141,7 +155,12 @@ test("leaving the page aborts the turn so the stream is not left open", async ()
 });
 
 test("an aborted turn does not report a failure", async () => {
-  script((_emit, signal) => new Promise<TurnEnd>((_res, reject) => signal.addEventListener("abort", () => reject(new DOMException("a", "AbortError")))));
+  script(
+    (_emit, signal) =>
+      new Promise<TurnEnd>((_res, reject) =>
+        signal.addEventListener("abort", () => reject(new DOMException("a", "AbortError"))),
+      ),
+  );
   const { result, unmount } = setup();
   act(() => result.current.send("hi"));
   unmount();

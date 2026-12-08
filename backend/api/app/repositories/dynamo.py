@@ -182,7 +182,9 @@ class DynamoItemStore:
         return None if item is None else self._from_item(item)
 
     def list(self, owner_id: str) -> list[ItemRecord]:
-        return sorted((self._from_item(i) for i in self._rows.query(owner_id)), key=lambda r: r.created_at, reverse=True)
+        return sorted(
+            (self._from_item(i) for i in self._rows.query(owner_id)), key=lambda r: r.created_at, reverse=True
+        )
 
     def update(self, record: ItemRecord, expected_revision: int) -> ItemRecord:
         return self._from_item(self._rows.replace(self._to_item(record), expected_revision))

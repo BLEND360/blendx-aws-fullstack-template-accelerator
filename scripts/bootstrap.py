@@ -52,43 +52,47 @@ def ensure_oidc_provider(iam) -> str:
 @cli
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--env", required=True, help="the environment to act on: staging or production")
     parser.add_argument(
         "--roles-only",
         action="store_true",
         help="deploy only the roles stack; the account bootstrap and OIDC provider must already exist",
     )
     args = parser.parse_args(argv)
-    c = load_config()
+    c = load_config(args.env)
     session = boto3.Session(region_name=c.aws_region)
     check_account(c, session)
 
     if not args.roles_only:
         print(f"[1/3] cdk bootstrap aws://{c.aws_account}/{c.aws_region}")
-        cdk("bootstrap", f"aws://{c.aws_account}/{c.aws_region}")
+        cdk(c, "bootstrap", f"aws://{c.aws_account}/{c.aws_region}")
 
         print("[2/3] GitHub OIDC provider")
         ensure_oidc_provider(session.client("iam"))
 
     step = "1/1" if args.roles_only else "3/3"
     print(f"[{step}] deploy {c.roles_stack}")
-    cdk("deploy", c.roles_stack, "--exclusively", "--require-approval", "never")
+    cdk(c, "deploy", c.roles_stack, "--exclusively", "--require-approval", "never")
 
     if args.roles_only:
         print(f"Roles updated: {c.roles_stack}")
         return 0
 
+    staging, production = load_config("staging"), load_config("production")
     repo = f"{c.github_org}/{c.github_repo}"
     print(f"""
-Done. Set the diff role and region as repository variables. Set the deploy role and region in each GitHub Environment:
+Done. Run this once for each environment (--env staging, then --env production). Set the variables as shown:
 
-  gh variable set AWS_DIFF_ROLE_ARN --repo {repo} --body {c.role_arn(c.diff_role)}
-  gh variable set AWS_REGION          --repo {repo} --body {c.aws_region}
-  gh variable set AWS_DEPLOY_ROLE_ARN --repo {repo} --env dev  --body {c.role_arn(c.deploy_role)}
-  gh variable set AWS_REGION          --repo {repo} --env dev  --body {c.aws_region}
-  gh variable set AWS_DEPLOY_ROLE_ARN --repo {repo} --env prod --body {c.role_arn(c.deploy_role)}
-  gh variable set AWS_REGION          --repo {repo} --env prod --body {c.aws_region}
+  gh variable set AWS_DIFF_ROLE_ARN --repo {repo} --body {staging.role_arn(staging.diff_role)}   # staging's diff role, read by CI on pull requests
+  gh variable set AWS_REGION        --repo {repo} --body {c.aws_region}
 
-Restrict both environments to the `main` branch. Require reviewers for `prod`.
+  gh variable set AWS_DEPLOY_ROLE_ARN --repo {repo} --env staging    --body {staging.role_arn(staging.deploy_role)}
+  gh variable set AWS_REGION          --repo {repo} --env staging    --body {c.aws_region}
+  gh variable set AWS_DEPLOY_ROLE_ARN --repo {repo} --env production --body {production.role_arn(production.deploy_role)}
+  gh variable set AWS_REGION          --repo {repo} --env production --body {c.aws_region}
+
+Each deploy role trusts only its own GitHub environment and branch: staging from `develop`, production from `main`.
+Require reviewers on the `production` environment.
 """)
     return 0
 

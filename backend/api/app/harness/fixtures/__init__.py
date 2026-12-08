@@ -22,7 +22,7 @@ def replay(events: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
     """Yield a recorded stream the way botocore delivers it: an error event is raised
     as an EventStreamError (a ClientError) at that point of the iteration, not yielded."""
     for event in events:
-        (name, body), = event.items()
+        ((name, body),) = event.items()
         if name in _STREAM_ERROR_EVENTS:
             raise EventStreamError({"Error": {"Code": name, "Message": body.get("message", "")}}, "InvokeHarness")
         yield event

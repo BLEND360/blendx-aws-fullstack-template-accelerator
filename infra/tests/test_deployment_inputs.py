@@ -6,7 +6,7 @@ from tests.test_config import VALID, write
 
 PREFIX = "arn:aws:bedrock-agentcore:eu-west-1:111122223333"
 GOOD = {
-    "env": "dev",
+    "env": "staging",
     "harness_arn": f"{PREFIX}:harness/assistant-AbC123",
     "memory_arn": f"{PREFIX}:memory/assistant_mem-XyZ789",
     "user_pool_id": "eu-west-1_AbCdEf",
@@ -27,7 +27,7 @@ def load(c, values):
 
 def test_complete_context_loads(c):
     inputs = load(c, GOOD)
-    assert inputs.env == "dev" and inputs.image_tag == "0123456789ab"
+    assert inputs.env == "staging" and inputs.image_tag == "0123456789ab"
 
 
 def test_context_round_trips(c):
@@ -49,7 +49,7 @@ def test_each_missing_value_is_named(c, key):
 
 def test_every_problem_is_reported_at_once(c):
     with pytest.raises(ValueError) as error:
-        load(c, {"env": "dev"})
+        load(c, {"env": "staging"})
     for key in ("harness_arn", "memory_arn", "user_pool_id", "app_client_id", "cloudfront_prefix_list"):
         assert key in str(error.value)
 
@@ -71,5 +71,5 @@ def test_malformed_values_are_rejected_by_name(c, key, value):
 
 
 def test_unknown_environment_lists_the_valid_ones(c):
-    with pytest.raises(ValueError, match=r"'qa'.*valid: dev"):
+    with pytest.raises(ValueError, match=r"'qa'.*valid: staging"):
         load(c, {**GOOD, "env": "qa"})

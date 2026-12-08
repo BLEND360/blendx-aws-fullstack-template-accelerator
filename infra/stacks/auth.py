@@ -20,7 +20,9 @@ class AuthStack(Stack):
                 user_pool_name=spec.pool_name,
                 self_sign_up_enabled=False,
                 sign_in_aliases=cognito.SignInAliases(email=True),
-                standard_attributes=cognito.StandardAttributes(email=cognito.StandardAttribute(required=True, mutable=True)),
+                standard_attributes=cognito.StandardAttributes(
+                    email=cognito.StandardAttribute(required=True, mutable=True)
+                ),
                 account_recovery=cognito.AccountRecovery.EMAIL_ONLY,
                 removal_policy=RemovalPolicy.RETAIN,
             )
@@ -37,9 +39,13 @@ class AuthStack(Stack):
                     logout_urls=list(spec.logout_urls),
                 ),
             )
-            pool.add_domain(f"{spec.id}Domain", cognito_domain=cognito.CognitoDomainOptions(domain_prefix=spec.domain_prefix))
+            pool.add_domain(
+                f"{spec.id}Domain", cognito_domain=cognito.CognitoDomainOptions(domain_prefix=spec.domain_prefix)
+            )
             for group in spec.groups:
-                cognito.CfnUserPoolGroup(self, f"{spec.id}Group-{group}", user_pool_id=pool.user_pool_id, group_name=group)
+                cognito.CfnUserPoolGroup(
+                    self, f"{spec.id}Group-{group}", user_pool_id=pool.user_pool_id, group_name=group
+                )
 
             CfnOutput(self, "UserPoolId", value=pool.user_pool_id)
             CfnOutput(self, "AppClientId", value=client.user_pool_client_id)

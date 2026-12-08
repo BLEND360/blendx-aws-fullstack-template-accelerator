@@ -37,8 +37,9 @@ class ReadinessService:
             probe.check()
         except Exception as exc:  # noqa: BLE001 - a probe reports, it never raises
             code = exc.code if isinstance(exc, AppError) else "internal_error"
-            logger.warning("readiness_probe_failed", probe=probe.name, code=code,
-                           detail=getattr(exc, "detail", None) or repr(exc))
+            logger.warning(
+                "readiness_probe_failed", probe=probe.name, code=code, detail=getattr(exc, "detail", None) or repr(exc)
+            )
             # The code only: this endpoint is reachable without authentication.
             result = {"name": probe.name, "status": "unavailable", "code": code}
         result["latencyMs"] = round((time.perf_counter() - started) * 1000, 2)

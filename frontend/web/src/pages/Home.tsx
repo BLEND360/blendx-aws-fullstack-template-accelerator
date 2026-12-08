@@ -46,8 +46,18 @@ export function Home() {
       </header>
 
       <section className="card-grid" aria-label={messages.homeTitle}>
-        <QuickCard to="/chat" icon={<MessageOutlined />} title={messages.homeAssistantTitle} text={messages.homeAssistantText} />
-        <QuickCard to="/items" icon={<DatabaseOutlined />} title={messages.homeItemsTitle} text={messages.homeItemsText} />
+        <QuickCard
+          to="/chat"
+          icon={<MessageOutlined />}
+          title={messages.homeAssistantTitle}
+          text={messages.homeAssistantText}
+        />
+        <QuickCard
+          to="/items"
+          icon={<DatabaseOutlined />}
+          title={messages.homeItemsTitle}
+          text={messages.homeItemsText}
+        />
         <div className="card">
           <span className="card-icon" aria-hidden>
             <ThunderboltOutlined />

@@ -17,7 +17,9 @@ from tests.api_stack import install, uninstall
 # The only things a client may send: text, and a choice of model and tools.
 CLIENT_MAY_SEND = {"text", "modelId", "toolIds"}
 # Words that identify a resource or a person's data: never in a request field or a response field.
-RESOURCE_WORDS = re.compile(r"arn|memory|actor|owner|skill|runtime|qualifier|endpoint|revision|harness|credential", re.I)
+RESOURCE_WORDS = re.compile(
+    r"arn|memory|actor|owner|skill|runtime|qualifier|endpoint|revision|harness|credential", re.I
+)
 
 
 def schema_of(spec: dict[str, Any], node: dict[str, Any]) -> dict[str, Any]:
@@ -33,7 +35,12 @@ def property_names(spec: dict[str, Any], node: dict[str, Any], seen: frozenset[s
     node_seen = seen | ({ref} if ref else set())
     node = schema_of(spec, node)
     names = set(node.get("properties", {}))
-    for child in list(node.get("properties", {}).values()) + [node.get("items", {})] + node.get("anyOf", []) + node.get("allOf", []):
+    for child in (
+        list(node.get("properties", {}).values())
+        + [node.get("items", {})]
+        + node.get("anyOf", [])
+        + node.get("allOf", [])
+    ):
         names |= property_names(spec, child, node_seen) if child else set()
     return names
 

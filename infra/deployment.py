@@ -52,7 +52,10 @@ class DeployInputs:
             if not values[key]:
                 errors.append(f"{key}: required (an output of the {c.auth_stack} stack)")
         if not _PREFIX_LIST.match(values["cloudfront_prefix_list"]):
-            errors.append(f"cloudfront_prefix_list: expected a managed prefix list id (pl-...), got {values['cloudfront_prefix_list']!r}")
+            errors.append(
+                "cloudfront_prefix_list: expected a managed prefix list id (pl-...), "
+                f"got {values['cloudfront_prefix_list']!r}"
+            )
         if values["image_tag"] and not _IMAGE_TAG.match(values["image_tag"]):
             errors.append(f"image_tag: not a valid image tag: {values['image_tag']!r}")
 

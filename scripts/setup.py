@@ -64,7 +64,8 @@ HARNESS_ENDPOINT={c.harness_endpoint}
 ALLOWED_MODEL_IDS={json.dumps(list(c.model_ids))}
 
 # Cognito does not exist until the auth stack is deployed, so local runs skip
-# authentication. Ignored when running as a deployed ECS task.
+# authentication. The switches below refuse to start unless ENVIRONMENT=local.
+ENVIRONMENT=local
 LOCAL_AUTH_BYPASS=true
 
 # Sign-in. Fill the two ids from `scripts/deploy_auth.py`; the secret signs the app's

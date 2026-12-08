@@ -54,7 +54,9 @@ def test_ready_degraded_reports_code_not_detail(client):
     response = client.get("/ready")
     assert response.status_code == 503
     assert response.json()["checks"][0] == {
-        "name": "harness", "status": "unavailable", "code": "harness_unavailable",
+        "name": "harness",
+        "status": "unavailable",
+        "code": "harness_unavailable",
         "latencyMs": response.json()["checks"][0]["latencyMs"],
     }
     assert "arn:aws" not in response.text

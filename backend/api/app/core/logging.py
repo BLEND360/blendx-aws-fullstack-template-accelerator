@@ -1,7 +1,7 @@
 """Structured logging: one JSON object per line, each carrying the request id.
 
-    logger = get_logger(__name__)
-    logger.info("item_created", item_id=item_id)
+logger = get_logger(__name__)
+logger.info("item_created", item_id=item_id)
 """
 
 import json
@@ -16,8 +16,15 @@ from app.core.context import get_request_id
 # a credential by dumping a request body or a boto3 kwargs dict.
 _REDACTED_KEYS = frozenset(
     {
-        "authorization", "id_token", "access_token", "refresh_token", "token",
-        "password", "secret", "api_key", "credentials",
+        "authorization",
+        "id_token",
+        "access_token",
+        "refresh_token",
+        "token",
+        "password",
+        "secret",
+        "api_key",
+        "credentials",
     }
 )
 
@@ -43,9 +50,7 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "event": record.getMessage(),
         }
-        payload.update(
-            (k, v) for k, v in record.__dict__.items() if k not in _RESERVED and not k.startswith("_")
-        )
+        payload.update((k, v) for k, v in record.__dict__.items() if k not in _RESERVED and not k.startswith("_"))
         if record.exc_info:
             # The traceback stays in the log; it never reaches a response body.
             payload["exception"] = self.formatException(record.exc_info)

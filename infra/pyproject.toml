@@ -12,10 +12,34 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8.3"]
+dev = [
+    "pytest>=8.3",
+    "black>=26.10.1",
+    "isort>=9.0.2",
+    "flake8>=7.5.0",
+    "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
+]
 
 [tool.uv]
 package = false
 
 [tool.pytest.ini_options]
+markers = ["unit: no AWS or network; every test in this project is marked unit"]
 pythonpath = ["."]
+
+# Formatting and types for the CDK app and deploy scripts (pre-commit and CI run them; see the root .pre-commit-config.yaml).
+[tool.black]
+line-length = 120
+target-version = ["py312"]
+
+[tool.isort]
+profile = "black"
+line_length = 120
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_ignores = true
+explicit_package_bases = true
+files = ["config.py", "app.py", "deployment.py", "harness_files.py", "definitions", "stacks", "specs"]

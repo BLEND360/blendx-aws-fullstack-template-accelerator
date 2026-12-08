@@ -54,7 +54,9 @@ class FakeEc2:
         wanted = Filters[0]["Values"]
         return {
             "Subnets": [
-                {"SubnetId": s, "VpcId": v, "AvailabilityZone": z} for s, (v, z) in self.world["subnets"].items() if s in wanted
+                {"SubnetId": s, "VpcId": v, "AvailabilityZone": z}
+                for s, (v, z) in self.world["subnets"].items()
+                if s in wanted
             ]
         }
 
@@ -128,7 +130,9 @@ def test_a_subnet_that_reaches_the_internet_through_an_internet_gateway_is_refus
 
 def test_a_subnet_with_no_route_out_is_refused(c):
     world = healthy()
-    world["route_tables"][2]["Routes"] = [{"DestinationCidrBlock": "10.0.0.0/16", "GatewayId": "local", "State": "active"}]
+    world["route_tables"][2]["Routes"] = [
+        {"DestinationCidrBlock": "10.0.0.0/16", "GatewayId": "local", "State": "active"}
+    ]
     message = problems(c, world)
     assert B in message and "no route" in message
 
