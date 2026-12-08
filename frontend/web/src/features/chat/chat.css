@@ -224,7 +224,10 @@
   font-size: 14px;
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--ease), box-shadow var(--ease), transform var(--ease);
+  transition:
+    border-color var(--ease),
+    box-shadow var(--ease),
+    transform var(--ease);
 }
 
 .chat-suggestion-icon {
@@ -259,12 +262,16 @@
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-md);
-  transition: border-color var(--ease), box-shadow var(--ease);
+  transition:
+    border-color var(--ease),
+    box-shadow var(--ease);
 }
 
 .chat-composer:focus-within {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 16%, transparent), var(--shadow-md);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--color-primary) 16%, transparent),
+    var(--shadow-md);
 }
 
 .chat-composer--error,

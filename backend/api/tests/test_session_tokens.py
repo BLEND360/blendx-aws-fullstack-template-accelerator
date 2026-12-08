@@ -38,7 +38,9 @@ def test_other_secret_is_rejected():
 
 def test_tampered_payload_is_rejected():
     head, _, sig = codec().issue(CLAIMS).split(".")
-    forged = jwt.encode({"sub": "u-1", "roles": ["admin"], "iss": "proj", "iat": 1, "exp": int(time.time()) + 99}, "k" * 32)
+    forged = jwt.encode(
+        {"sub": "u-1", "roles": ["admin"], "iss": "proj", "iat": 1, "exp": int(time.time()) + 99}, "k" * 32
+    )
     with pytest.raises(InvalidTokenError):
         codec().decode(f"{head}.{forged.split('.')[1]}.{sig}")
 

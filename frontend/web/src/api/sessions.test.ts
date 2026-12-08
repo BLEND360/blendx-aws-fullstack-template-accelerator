@@ -33,7 +33,9 @@ test("a session id is encoded into the path, never trusted as part of it", async
 });
 
 test("an unknown session is a classified 404", async () => {
-  fetchMock.mockResolvedValue(json(404, { error: { code: "not_found", message: "Session not found.", retryable: false } }));
+  fetchMock.mockResolvedValue(
+    json(404, { error: { code: "not_found", message: "Session not found.", retryable: false } }),
+  );
   const error = await fetchHistory("gone").catch((e: unknown) => e);
   expect(error).toBeInstanceOf(ApiError);
   expect(error).toMatchObject({ status: 404, code: "not_found" });

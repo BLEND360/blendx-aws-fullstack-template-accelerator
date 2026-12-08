@@ -19,7 +19,7 @@ INPUTS = DeployInputs(
         **GOOD,
         "harness_arn": f"{PREFIX}:harness/assistant-AbC123",
         "memory_arn": f"{PREFIX}:memory/assistant_mem-XyZ789",
-        "env": "dev",
+        "env": "staging",
     }
 )
 EXPECTED_VARIABLES = {
@@ -52,7 +52,7 @@ def test_the_variables_match_the_ones_setup_py_generates_for_local_runs():
     module.loader.exec_module(setup)
     local = dict(l.split("=", 1) for l in setup.backend_env(C).splitlines() if "=" in l and not l.startswith("#"))
     deployed = set(spec().api.environment)
-    assert deployed == set(local) - {"LOCAL_AUTH_BYPASS", "AUTH_JWT_SECRET"}
+    assert deployed == set(local) - {"LOCAL_AUTH_BYPASS", "AUTH_JWT_SECRET", "ENVIRONMENT"}
     for key in deployed - {"HARNESS_ARN", "COGNITO_USER_POOL_ID", "COGNITO_APP_CLIENT_ID"}:
         assert spec().api.environment[key] == local[key], key
 
@@ -77,15 +77,15 @@ def test_names_and_roles_derive_from_the_configuration():
 
 def test_the_environment_decides_size():
     api = spec().api
-    dev = C.sizing("dev")
+    dev = C.sizing("staging")
     assert (api.cpu, api.memory) == (dev.cpu, dev.memory)
-    prod = spec(DeployInputs(**{**vars(INPUTS), "env": "prod"})).api
-    assert (prod.cpu, prod.memory, prod.desired_count) == (C.sizing("prod").cpu, C.sizing("prod").memory, 2)
+    prod = spec(DeployInputs(**{**vars(INPUTS), "env": "production"})).api
+    assert (prod.cpu, prod.memory, prod.desired_count) == (C.sizing("production").cpu, C.sizing("production").memory, 2)
 
 
 def test_with_an_image_the_service_runs_the_configured_number_of_tasks():
     api = spec().api
-    assert api.image_tag == INPUTS.image_tag and api.desired_count == C.sizing("dev").desired_count
+    assert api.image_tag == INPUTS.image_tag and api.desired_count == C.sizing("staging").desired_count
 
 
 def test_without_an_image_the_service_has_no_tasks():
@@ -114,3 +114,10 @@ def test_the_load_balancer_admits_only_the_prefix_list():
 
 def test_the_app_spec_has_a_stable_id():
     assert spec().id == APP_ID
+
+
+def test_the_configured_ecr_image_retention_reaches_the_api_spec():
+    from dataclasses import replace
+
+    (custom_spec,) = app_specs(replace(C, image_retention_count=12), INPUTS)
+    assert custom_spec.api.image_retention_count == 12

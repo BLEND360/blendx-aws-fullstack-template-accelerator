@@ -43,7 +43,10 @@ def dynamo():
         for name, sort_key in (("test-sessions", "session_id"), ("test-items", "item_id")):
             db.create_table(
                 TableName=name,
-                KeySchema=[{"AttributeName": "owner_id", "KeyType": "HASH"}, {"AttributeName": sort_key, "KeyType": "RANGE"}],
+                KeySchema=[
+                    {"AttributeName": "owner_id", "KeyType": "HASH"},
+                    {"AttributeName": sort_key, "KeyType": "RANGE"},
+                ],
                 AttributeDefinitions=[
                     {"AttributeName": "owner_id", "AttributeType": "S"},
                     {"AttributeName": sort_key, "AttributeType": "S"},
@@ -51,3 +54,9 @@ def dynamo():
                 BillingMode="PAY_PER_REQUEST",
             )
         yield db
+
+
+def pytest_collection_modifyitems(items):
+    # Every test here is a unit test (no AWS, no network), so `pytest -m unit` runs the whole suite.
+    for item in items:
+        item.add_marker("unit")

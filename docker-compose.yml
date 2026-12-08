@@ -10,13 +10,14 @@ services:
     # default is the image's own user, which is what Docker Desktop's mounts are readable by.
     user: "${HOST_UID:-10001}:${HOST_GID:-10001}"
     ports:
-      - "8000:8000"
+      - "${API_PORT:-8000}:8000"
       # The web container shares this container's network (see `web`), so its
       # dev server is published here.
-      - "5173:5173"
+      - "${WEB_PORT:-5173}:5173"
     env_file: backend/api/.env
     environment:
       - AWS_PROFILE  # passed through only when set on the host
+      - HARNESS_REPLAY=${HARNESS_REPLAY:-false}  # set true to use recorded turns without AWS
       # /home/app is mode 700 and owned by uid 10001: give the host user a home it can enter.
       - HOME=/tmp/aws-home
     volumes:

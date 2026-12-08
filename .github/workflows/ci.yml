@@ -28,6 +28,11 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/api/uv.lock
       - run: uv sync --frozen
+      - name: Formatting, lint and types (pre-commit)
+        # The web hooks need Node, which this job does not install; the web job runs them.
+        env:
+          SKIP: web-lint,web-format
+        run: uv run pre-commit run --all-files
       - name: Layering contracts
         run: uv run lint-imports
       - run: uv run pytest -q
@@ -68,13 +73,41 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/web/package-lock.json
       - run: npm ci
+      - name: Lint and formatting
+        run: |
+          npm run lint
+          npm run format:check
       - run: npm run typecheck
       - run: npm test
       - name: Suite with the brand replaced by a neutral theme
         run: npm run test:neutral
       - name: Brand and API base URL boundaries
         run: npm run check:boundaries
-      - run: npm run build
+      - name: Build (placeholder sign-in values; CI checks that the bundle compiles, nothing is deployed)
+        env:
+          VITE_COGNITO_REGION: us-east-1
+          VITE_COGNITO_USER_POOL_ID: us-east-1_ci
+          VITE_COGNITO_APP_CLIENT_ID: ci-placeholder
+          VITE_COGNITO_DOMAIN: ci-placeholder.example.test
+        run: npm run build
+
+  harness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: harness/agentcore/cdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: harness/agentcore/cdk/package-lock.json
+      - run: npm ci
+      - run: npm test
 
   diff:
     # Skipped until the repository variables exist (see "GitHub Actions" in the README).
@@ -100,4 +133,4 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: cdk-diff-${{ github.run_id }}
       - name: Read-only CDK template diff
-        run: uv run --project infra python scripts/diff.py --env dev
+        run: uv run --project infra python scripts/diff.py --env staging

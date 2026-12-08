@@ -45,14 +45,20 @@ class FakeSession:
             def describe_stacks(self, StackName):
                 if stack_error:
                     raise stack_error
-                return {"Stacks": [{"Outputs": [{"OutputKey": k, "OutputValue": v} for k, v in (outputs or {}).items()]}]}
+                return {
+                    "Stacks": [{"Outputs": [{"OutputKey": k, "OutputValue": v} for k, v in (outputs or {}).items()]}]
+                }
 
         class Control:
             def get_harness(self, harnessId):
                 session.harness_ids.append(harnessId)
                 if harness_error:
                     raise harness_error
-                return {"harness": harness if harness is not None else {"memory": {"managedMemoryConfiguration": {"arn": MEMORY}}}}
+                return {
+                    "harness": (
+                        harness if harness is not None else {"memory": {"managedMemoryConfiguration": {"arn": MEMORY}}}
+                    )
+                }
 
         self._clients = {
             "cloudformation": Cfn(),
@@ -174,7 +180,9 @@ class AccountSession:
                     raise error("ValidationError", f"Stack with id {StackName} does not exist")
                 return {"Stacks": [{}]}
 
-        return {"resourcegroupstaggingapi": Tagging(), "bedrock-agentcore-control": Control(), "cloudformation": Cfn()}[name]
+        return {"resourcegroupstaggingapi": Tagging(), "bedrock-agentcore-control": Control(), "cloudformation": Cfn()}[
+            name
+        ]
 
 
 def test_no_accelerator_harness_means_none():
@@ -233,7 +241,12 @@ class _SettingsControl:
     """GetHarness with the shape the live API returns (model id nested under bedrockModelConfig)."""
 
     def get_harness(self, harnessId):
-        return {"harness": {"allowedTools": ["current_time"], "model": {"bedrockModelConfig": {"modelId": "model-x", "apiFormat": "converse_stream"}}}}
+        return {
+            "harness": {
+                "allowedTools": ["current_time"],
+                "model": {"bedrockModelConfig": {"modelId": "model-x", "apiFormat": "converse_stream"}},
+            }
+        }
 
 
 class _SettingsSession:

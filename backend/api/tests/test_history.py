@@ -6,9 +6,9 @@ from app.core.errors import NotFoundError
 from app.harness.fake import FakeMemory
 from app.repositories.in_memory_sessions import InMemorySessionStore
 from app.services.history import HistoryMessage, HistoryService
-from tests.test_sessions import REGISTRY, ALLOWED
 from app.services.runtime_config import Overrides
 from app.services.sessions import SessionService
+from tests.test_sessions import ALLOWED, REGISTRY
 
 
 class Env:

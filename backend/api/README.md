@@ -23,8 +23,9 @@ writes the first block from `project.toml`; the rest are optional.
 | `HARNESS_ENDPOINT` | required | Harness alias (`PROD`, `STAGING`) |
 | `ALLOWED_MODEL_IDS` | required | JSON list, e.g. `["model-a"]` |
 | `DATA_STORE` | `auto` | `auto`: DynamoDB on ECS, memory locally. `memory` / `dynamodb` force one |
-| `LOCAL_AUTH_BYPASS` | `false` | Serve authenticated routes as a stand-in user. Ignored on ECS |
-| `HARNESS_REPLAY` | `false` | Answer turns from recorded streams, no AWS. Ignored on ECS |
+| `ENVIRONMENT` | empty | Set to `local` on a laptop. Required for `LOCAL_AUTH_BYPASS` and `HARNESS_REPLAY`; without it the API refuses to start when either is `true` |
+| `LOCAL_AUTH_BYPASS` | `false` | Serve authenticated routes as a stand-in user. Needs `ENVIRONMENT=local`; ignored on ECS |
+| `HARNESS_REPLAY` | `false` | Answer turns from recorded streams, no AWS. Needs `ENVIRONMENT=local`; ignored on ECS |
 | `HARNESS_REPLAY_DELAY_SECONDS` | `0.04` | Pause between replayed events |
 | `HARNESS_IDLE_TIMEOUT_SECONDS`, `HARNESS_TURN_TIMEOUT_SECONDS` | `300`, `900` | Longest harness silence; longest whole turn |
 | `MAX_TOOL_ROUNDS` | `8` | Local-tool round trips per turn |

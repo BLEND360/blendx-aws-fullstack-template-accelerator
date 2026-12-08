@@ -3,14 +3,13 @@ import pytest
 
 import app as infra_app
 import config
-from tests.test_app_definitions import INPUTS
 from tests.test_config import VALID, write
 
 SUBNETS = '{ eu-west-1a = "subnet-0a1b2c3d", eu-west-1b = "subnet-4e5f6a7b" }'
 EXISTING = f'\n[network]\nvpc_id = "vpc-0123abcd"\nprivate_subnets = {SUBNETS}\n'
 PREFIX = "arn:aws:bedrock-agentcore:eu-west-1:111122223333"
 CONTEXT = {
-    "env": "dev",
+    "env": "staging",
     "harness_arn": f"{PREFIX}:harness/assistant-AbC123",
     "memory_arn": f"{PREFIX}:memory/assistant_mem-XyZ789",
     "user_pool_id": "eu-west-1_AbCdEf",
@@ -42,7 +41,11 @@ def test_without_an_environment_only_the_identity_and_data_stacks_exist(creating
 
 def test_with_an_environment_the_network_and_the_app_join_them(creating):
     assert set(stacks(creating, CONTEXT)) == {
-        creating.roles_stack, creating.auth_stack, creating.data_stack, creating.network_stack, creating.app_stack,
+        creating.roles_stack,
+        creating.auth_stack,
+        creating.data_stack,
+        creating.network_stack,
+        creating.app_stack,
     }
 
 
@@ -69,7 +72,9 @@ def test_with_an_existing_vpc_the_app_runs_in_its_subnets_without_public_ips(exi
     network = service["Properties"]["NetworkConfiguration"]["AwsvpcConfiguration"]
     assert network["Subnets"] == ["subnet-0a1b2c3d", "subnet-4e5f6a7b"]
     assert network["AssignPublicIp"] == "DISABLED"
-    assert not any(r["Type"] in ("AWS::EC2::VPC", "AWS::EC2::Subnet", "AWS::EC2::NatGateway") for r in resources.values())
+    assert not any(
+        r["Type"] in ("AWS::EC2::VPC", "AWS::EC2::Subnet", "AWS::EC2::NatGateway") for r in resources.values()
+    )
 
 
 def test_with_an_existing_vpc_the_environments_nat_gateways_are_ignored(tmp_path):
@@ -80,9 +85,9 @@ def test_with_an_existing_vpc_the_environments_nat_gateways_are_ignored(tmp_path
 
 def test_an_environment_with_missing_inputs_names_them(creating):
     with pytest.raises(ValueError, match=r"(?s)harness_arn.*memory_arn"):
-        stacks(creating, {"env": "dev"})
+        stacks(creating, {"env": "staging"})
 
 
 def test_an_unknown_environment_lists_the_valid_ones(creating):
-    with pytest.raises(ValueError, match=r"'qa'.*valid: dev"):
+    with pytest.raises(ValueError, match=r"'qa'.*valid: staging"):
         stacks(creating, {**CONTEXT, "env": "qa"})

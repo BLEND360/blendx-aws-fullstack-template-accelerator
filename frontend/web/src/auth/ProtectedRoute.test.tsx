@@ -67,7 +67,12 @@ describe("ProtectedRoute", () => {
   });
 
   test("a failed attempt shows the error with a forced retry", async () => {
-    const error = new ApiError({ status: 503, code: "service_unavailable", message: "Service down.", retryable: false });
+    const error = new ApiError({
+      status: 503,
+      code: "service_unavailable",
+      message: "Service down.",
+      retryable: false,
+    });
     const value = renderAt("/secret", { status: "failed", error, reason: "request" });
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(value.retry).toHaveBeenCalledOnce();

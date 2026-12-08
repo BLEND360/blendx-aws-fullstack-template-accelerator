@@ -1,0 +1,66 @@
+# Run locally with `uv run --project backend/api pre-commit run --all-files`, or `pre-commit install` once.
+# Every hook runs the tool that the project already pins (backend/api via uv, frontend/web via npm),
+# so no second copy of a tool is downloaded per hook.
+repos:
+  - repo: local
+    hooks:
+      - id: black
+        name: black (backend/api)
+        language: system
+        entry: uv run --directory backend/api black .
+        pass_filenames: false
+        files: ^backend/api/
+      - id: isort
+        name: isort (backend/api)
+        language: system
+        entry: uv run --directory backend/api isort .
+        pass_filenames: false
+        files: ^backend/api/
+      - id: flake8
+        name: flake8 (backend/api)
+        language: system
+        entry: uv run --directory backend/api flake8 .
+        pass_filenames: false
+        files: ^backend/api/
+      - id: mypy
+        name: mypy (backend/api)
+        language: system
+        entry: uv run --directory backend/api mypy
+        pass_filenames: false
+        files: ^backend/api/app/
+      - id: black-infra
+        name: black (infra)
+        language: system
+        entry: uv run --directory infra black .
+        pass_filenames: false
+        files: ^infra/
+      - id: isort-infra
+        name: isort (infra)
+        language: system
+        entry: uv run --directory infra isort .
+        pass_filenames: false
+        files: ^infra/
+      - id: flake8-infra
+        name: flake8 (infra)
+        language: system
+        entry: uv run --directory infra flake8 .
+        pass_filenames: false
+        files: ^infra/
+      - id: mypy-infra
+        name: mypy (infra)
+        language: system
+        entry: uv run --directory infra mypy
+        pass_filenames: false
+        files: ^infra/
+      - id: web-lint
+        name: eslint (frontend/web)
+        language: system
+        entry: npm --prefix frontend/web run lint
+        pass_filenames: false
+        files: ^frontend/web/
+      - id: web-format
+        name: prettier (frontend/web)
+        language: system
+        entry: npm --prefix frontend/web run format:check
+        pass_filenames: false
+        files: ^frontend/web/

@@ -99,7 +99,12 @@ function ItemCard({ item, onEdit, onDelete }: { item: Item; onEdit: () => void; 
             ],
           }}
         >
-          <Button type="text" shape="circle" icon={<MoreOutlined />} aria-label={`${messages.itemActions}: ${item.name}`} />
+          <Button
+            type="text"
+            shape="circle"
+            icon={<MoreOutlined />}
+            aria-label={`${messages.itemActions}: ${item.name}`}
+          />
         </Dropdown>
       </div>
       <h3 className="card-title">{item.name}</h3>
@@ -175,7 +180,12 @@ export function ItemsPage() {
           </h3>
           <div className="card-grid">
             {items.data.map((item) => (
-              <ItemCard key={item.id} item={item} onEdit={() => setEditing({ open: true, item })} onDelete={() => askDelete(item)} />
+              <ItemCard
+                key={item.id}
+                item={item}
+                onEdit={() => setEditing({ open: true, item })}
+                onDelete={() => askDelete(item)}
+              />
             ))}
           </div>
         </section>
@@ -203,7 +213,9 @@ export function ItemsPage() {
         destroyOnHidden
       >
         <p style={{ margin: 0 }}>{messages.itemDeleteText}</p>
-        {remove.isError && <ApiErrorAlert error={asApiError(remove.error)} onRetry={() => deleting && remove.mutate(deleting)} />}
+        {remove.isError && (
+          <ApiErrorAlert error={asApiError(remove.error)} onRetry={() => deleting && remove.mutate(deleting)} />
+        )}
       </Modal>
     </div>
   );

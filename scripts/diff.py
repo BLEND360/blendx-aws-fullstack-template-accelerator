@@ -44,7 +44,7 @@ def main() -> int:
     parser.add_argument("--env", required=True, help="environment whose app stack will be diffed")
     args = parser.parse_args()
 
-    c = load_config()
+    c = load_config(args.env)
     c.sizing(args.env)
     session = boto3.Session(region_name=c.aws_region)
     check_account(c, session)

@@ -3,7 +3,12 @@ import { ThemeModeProvider } from "../../theme/ThemeModeProvider";
 import type { ToolItem } from "./chatState";
 import { ToolCard } from "./ToolCard";
 
-const show = (item: ToolItem) => render(<ThemeModeProvider><ToolCard item={item} /></ThemeModeProvider>);
+const show = (item: ToolItem) =>
+  render(
+    <ThemeModeProvider>
+      <ToolCard item={item} />
+    </ThemeModeProvider>,
+  );
 const card = () => screen.getByRole("group");
 
 test("a tool that is still running shows its label and a running state, and no result yet", () => {
@@ -22,7 +27,14 @@ test("the input appears as soon as it is known, before the result", () => {
 });
 
 test("a finished tool says done and shows its input and its result", () => {
-  show({ kind: "tool", callId: "t1", label: "Checking the time", status: "success", input: { format: "iso" }, result: { time: "2026-10-09T16:00:00+00:00" } });
+  show({
+    kind: "tool",
+    callId: "t1",
+    label: "Checking the time",
+    status: "success",
+    input: { format: "iso" },
+    result: { time: "2026-10-09T16:00:00+00:00" },
+  });
   expect(within(card()).getByText("Done")).toBeInTheDocument();
   expect(card()).toHaveTextContent('"time": "2026-10-09T16:00:00+00:00"');
 });
@@ -44,7 +56,15 @@ test("every state has its own accessible name", () => {
 });
 
 test("it shows the label, input, status and result and nothing else it was handed", () => {
-  const item = { kind: "tool", callId: "internal-id-123", label: "X", status: "success", input: {}, result: {}, secret: "do-not-show" } as ToolItem;
+  const item = {
+    kind: "tool",
+    callId: "internal-id-123",
+    label: "X",
+    status: "success",
+    input: {},
+    result: {},
+    secret: "do-not-show",
+  } as ToolItem;
   show(item);
   expect(card()).not.toHaveTextContent("do-not-show");
   expect(card()).not.toHaveTextContent("internal-id-123");

@@ -86,7 +86,10 @@ test("unavailable storage does not break the provider; the choice still applies"
   const blocked = () => {
     throw new Error("blocked");
   };
-  const spies = [vi.spyOn(localStorage, "getItem").mockImplementation(blocked), vi.spyOn(localStorage, "setItem").mockImplementation(blocked)];
+  const spies = [
+    vi.spyOn(localStorage, "getItem").mockImplementation(blocked),
+    vi.spyOn(localStorage, "setItem").mockImplementation(blocked),
+  ];
   renderProbe();
   expect(screen.getByTestId("mode")).toHaveTextContent("light");
   await userEvent.click(screen.getByText("dark"));

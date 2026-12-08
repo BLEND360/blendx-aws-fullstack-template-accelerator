@@ -71,13 +71,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="deploy the auth stack without writing local .env files",
     )
+    parser.add_argument("--env", required=True, help="the environment to act on: staging or production")
     args = parser.parse_args(argv)
-    c = load_config()
+    c = load_config(args.env)
     session = boto3.Session(region_name=c.aws_region)
     check_account(c, session)
     preflight(c, session, args.stack_only)
 
-    cdk("deploy", c.auth_stack, "--exclusively", "--require-approval", "never")
+    cdk(c, "deploy", c.auth_stack, "--exclusively", "--require-approval", "never")
     out = outputs(session, c.auth_stack)
 
     if args.stack_only:

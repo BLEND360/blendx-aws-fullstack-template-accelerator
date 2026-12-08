@@ -21,6 +21,7 @@ from app.core.errors import (
 from app.core.models import (
     HarnessEvent,
     ManagedToolResult,
+    Status,
     TextDelta,
     ToolCallReady,
     ToolCallStarted,
@@ -29,7 +30,9 @@ from app.core.models import (
 from app.harness.text_filter import MarkerFilter
 
 _SUCCESS = frozenset({"end_turn", "stop_sequence", "max_tokens", "max_output_tokens_exceeded"})
-_RETRYABLE = frozenset({"timeout_exceeded", "interrupted", "partial_turn", "malformed_model_output", "malformed_tool_use"})
+_RETRYABLE = frozenset(
+    {"timeout_exceeded", "interrupted", "partial_turn", "malformed_model_output", "malformed_tool_use"}
+)
 # Anything else (content_filtered, model_context_window_exceeded, max_iterations_exceeded,
 # hook_stopped, or a value this code has not seen) is not worth retrying as is.
 # "tool_result" is not an outcome at all: see translate().
@@ -72,7 +75,7 @@ def translate(raw: Iterable[dict[str, Any]], marker_filter: MarkerFilter) -> Ite
     names: dict[str, str] = {}  # call id -> tool name, to label a managed result
     try:
         for event in raw:
-            (kind, body), = event.items()
+            ((kind, body),) = event.items()
             if kind == "contentBlockStart":
                 start = body.get("start", {})
                 if "toolUse" in start:
@@ -83,7 +86,10 @@ def translate(raw: Iterable[dict[str, Any]], marker_filter: MarkerFilter) -> Ite
                 elif "toolResult" in start:
                     result = start["toolResult"]
                     blocks[body["contentBlockIndex"]] = _Block(
-                        "toolResult", result["toolUseId"], names.get(result["toolUseId"], ""), result.get("status", "success")
+                        "toolResult",
+                        result["toolUseId"],
+                        names.get(result["toolUseId"], ""),
+                        result.get("status", "success"),
                     )
             elif kind == "contentBlockDelta":
                 delta, block = body["delta"], blocks.get(body["contentBlockIndex"])
@@ -99,7 +105,7 @@ def translate(raw: Iterable[dict[str, Any]], marker_filter: MarkerFilter) -> Ite
                 if block and block.kind == "toolUse":
                     yield ToolCallReady(block.call_id, block.name, _tool_input(block.input_text))
                 elif block and block.kind == "toolResult":
-                    status = "success" if block.status == "success" else "error"
+                    status: Status = "success" if block.status == "success" else "error"
                     yield ManagedToolResult(block.call_id, block.name, status, {"content": block.parts})
             elif kind == "messageStop":
                 if body["stopReason"] == "tool_result":
@@ -118,5 +124,7 @@ def translate(raw: Iterable[dict[str, Any]], marker_filter: MarkerFilter) -> Ite
         )
     except AppError:
         raise
-    except Exception as exc:  # noqa: BLE001 - botocore raises in-stream errors and broken connections as ClientError/BotoCoreError
+    except (
+        Exception
+    ) as exc:  # noqa: BLE001 - botocore raises in-stream errors and broken connections as ClientError/BotoCoreError
         raise classify_aws_error(exc, dependency=HARNESS) from exc

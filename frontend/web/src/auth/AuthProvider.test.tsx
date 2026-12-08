@@ -18,6 +18,7 @@ const manager = vi.hoisted(() => ({
   signinRedirect: vi.fn(),
   signinRedirectCallback: vi.fn(),
   signoutRedirect: vi.fn(),
+  removeUser: vi.fn(),
 }));
 vi.mock("./oidc", () => ({ getUserManager: () => manager }));
 
@@ -66,6 +67,7 @@ beforeEach(() => {
   manager.signinRedirect.mockReset();
   manager.signinRedirectCallback.mockReset();
   manager.signoutRedirect.mockReset().mockResolvedValue(undefined);
+  manager.removeUser.mockReset().mockResolvedValue(undefined);
   vi.stubGlobal("fetch", fetchMock);
   window.history.replaceState({}, "", "/");
 });
@@ -121,6 +123,7 @@ describe("with an identity provider", () => {
 
     expect(manager.signinRedirectCallback).toHaveBeenCalledOnce();
     expect(manager.signinRedirectCallback.mock.calls[0][0]).toContain("code=abc");
+    expect(manager.removeUser).toHaveBeenCalledOnce(); // oidc tokens are dropped after the exchange
     expect(calledPaths()).toEqual(["/auth/login"]);
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ id_token: "idt" });
     expect(session.getToken()).toBe("app-tok");

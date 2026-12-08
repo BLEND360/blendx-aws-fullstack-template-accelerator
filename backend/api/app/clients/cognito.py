@@ -31,7 +31,9 @@ class CognitoVerifier:
                 options={"require": ["exp", "iss", "aud", "sub"]},
             )
         except jwt.PyJWKClientConnectionError as exc:
-            raise UnavailableError("Sign-in is unavailable. Try again.", dependency=AUTH, detail="jwks unreachable") from exc
+            raise UnavailableError(
+                "Sign-in is unavailable. Try again.", dependency=AUTH, detail="jwks unreachable"
+            ) from exc
         except jwt.PyJWTError as exc:
             raise InvalidTokenError(detail=f"id token rejected: {type(exc).__name__}") from exc
         if claims.get("token_use") != "id":

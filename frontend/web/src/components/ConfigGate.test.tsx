@@ -43,7 +43,9 @@ test("shows a loader, then renders the page with the configuration the API retur
 
 test("a failure shows the error with retry and renders no page; retry recovers", async () => {
   fetchMock
-    .mockResolvedValueOnce(json(500, { error: { code: "internal_error", message: "Boom.", retryable: false, requestId: "rid-c" } }))
+    .mockResolvedValueOnce(
+      json(500, { error: { code: "internal_error", message: "Boom.", retryable: false, requestId: "rid-c" } }),
+    )
     .mockResolvedValueOnce(json(200, { allowedModelIds: ["m1"], defaultModelId: "m1" }));
   mount();
   expect(await screen.findByText("Boom.")).toBeInTheDocument();

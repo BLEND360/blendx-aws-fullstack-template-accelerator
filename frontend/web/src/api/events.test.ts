@@ -14,7 +14,8 @@ const TOOL_TURN =
   block("delta", { text: "It is late." }) +
   block("done", {});
 const FAILED_TURN =
-  block("delta", { text: "Working" }) + block("error", { code: "harness_unavailable", retryable: true, requestId: "rid-1" });
+  block("delta", { text: "Working" }) +
+  block("error", { code: "harness_unavailable", retryable: true, requestId: "rid-1" });
 
 function parse(chunks: string[]): TurnEvent[] {
   const events: TurnEvent[] = [];
@@ -46,7 +47,12 @@ test("a tool turn keeps every field of every tool event", () => {
 });
 
 test("an error event carries its code, whether to retry and the request id", () => {
-  expect(WHOLE(FAILED_TURN).at(-1)).toEqual({ type: "error", code: "harness_unavailable", retryable: true, requestId: "rid-1" });
+  expect(WHOLE(FAILED_TURN).at(-1)).toEqual({
+    type: "error",
+    code: "harness_unavailable",
+    retryable: true,
+    requestId: "rid-1",
+  });
 });
 
 describe.each([

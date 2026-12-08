@@ -24,6 +24,7 @@ def test_empty_model_allowlist_rejected(monkeypatch):
 
 
 def test_auth_bypass_ignored_in_a_deployed_task(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "local")
     monkeypatch.setenv("LOCAL_AUTH_BYPASS", "true")
     assert config.load_settings().auth_bypass_enabled
     monkeypatch.setenv("ECS_CONTAINER_METADATA_URI_V4", "http://169.254.170.2/v4/abc")
@@ -65,5 +66,36 @@ def test_pool_without_client_or_the_reverse_fails(monkeypatch, var):
 
 
 def test_bypass_needs_neither_cognito_nor_secret(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "local")
     monkeypatch.setenv("LOCAL_AUTH_BYPASS", "true")
     assert config.load_settings().auth_bypass_enabled
+
+
+@pytest.mark.parametrize("environment", ["", "production", "staging", "LOCAL"])
+def test_bypass_refuses_to_start_unless_environment_is_local(monkeypatch, environment):
+    monkeypatch.setenv("LOCAL_AUTH_BYPASS", "true")
+    monkeypatch.setenv("ENVIRONMENT", environment)
+    with pytest.raises(config.SettingsError, match="ENVIRONMENT=local"):
+        config.load_settings()
+
+
+def test_bypass_refuses_to_start_on_ecs_without_environment_local(monkeypatch):
+    monkeypatch.setenv("LOCAL_AUTH_BYPASS", "true")
+    monkeypatch.setenv("ENVIRONMENT", "")
+    monkeypatch.setenv("ECS_CONTAINER_METADATA_URI_V4", "http://169.254.170.2/v4/abc")
+    with pytest.raises(config.SettingsError, match="ENVIRONMENT=local"):
+        config.load_settings()
+
+
+def test_replay_refuses_to_start_unless_environment_is_local(monkeypatch):
+    monkeypatch.setenv("HARNESS_REPLAY", "true")
+    monkeypatch.setenv("ENVIRONMENT", "")
+    with pytest.raises(config.SettingsError, match="ENVIRONMENT=local"):
+        config.load_settings()
+
+
+def test_no_local_switch_needs_no_environment(monkeypatch):
+    monkeypatch.setenv("LOCAL_AUTH_BYPASS", "false")
+    monkeypatch.setenv("HARNESS_REPLAY", "false")
+    monkeypatch.setenv("ENVIRONMENT", "")
+    assert not config.load_settings().auth_bypass_enabled

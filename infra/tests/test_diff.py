@@ -5,6 +5,7 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 import diff
+
 from deployment import DeployInputs
 
 
@@ -16,7 +17,7 @@ def test_diff_always_uses_template_method_and_only_requested_stacks():
 
 def test_app_diff_passes_resolved_deploy_inputs_as_context():
     inputs = DeployInputs(
-        env="dev",
+        env="staging",
         harness_arn="arn:aws:bedrock-agentcore:eu-west-1:111122223333:harness/assistant-AbC123",
         memory_arn="arn:aws:bedrock-agentcore:eu-west-1:111122223333:memory/assistant_mem-XyZ789",
         user_pool_id="eu-west-1_AbCdEf",

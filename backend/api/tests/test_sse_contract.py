@@ -21,7 +21,9 @@ from tests.test_turns_api import send
 
 CONTRACT = json.loads((Path(__file__).resolve().parents[3] / "contract" / "sse-turns.json").read_text(encoding="utf-8"))
 FIXED_CLOCK = datetime.fromtimestamp(1700000000, UTC)
-CLOCK_TOOL = Tool("current_time", "Checking the time", "Returns the time.", CurrentTimeInput, make_current_time(lambda: FIXED_CLOCK))
+CLOCK_TOOL = Tool(
+    "current_time", "Checking the time", "Returns the time.", CurrentTimeInput, make_current_time(lambda: FIXED_CLOCK)
+)
 
 
 @pytest.fixture
@@ -49,5 +51,10 @@ def test_the_endpoint_emits_the_fixture_bytes(stack_for, turn):
 
 def test_the_vocabulary_is_closed_and_every_name_is_used_by_a_turn():
     assert sorted(TURN_EVENT_NAMES.values()) == sorted(CONTRACT["vocabulary"])
-    used = {line[len("event: "):] for turn in CONTRACT["turns"] for line in turn["wire"].split("\n") if line.startswith("event: ")}
+    used = {
+        line[len("event: ") :]
+        for turn in CONTRACT["turns"]
+        for line in turn["wire"].split("\n")
+        if line.startswith("event: ")
+    }
     assert used == set(CONTRACT["vocabulary"])

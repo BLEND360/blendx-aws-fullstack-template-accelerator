@@ -61,7 +61,7 @@ class Runner:
 def go(tmp_path, *args, toml=VALID, runner=None, session=None):
     c = config.load(write(tmp_path, toml))
     runner = runner or Runner()
-    code = deploy.main(["--env", "dev", *args], cfg=c, session=session or Session(), runner=runner)
+    code = deploy.main(["--env", "staging", *args], cfg=c, session=session or Session(), runner=runner)
     return code, runner
 
 
@@ -74,7 +74,13 @@ def test_the_environment_is_a_required_argument():
 def test_it_runs_the_account_data_sign_in_harness_and_app_steps_in_that_order(tmp_path):
     code, runner = go(tmp_path)
     assert code == 0
-    assert runner.scripts() == ["bootstrap.py", "deploy_data.py", "deploy_auth.py", "deploy_harness.py", "deploy_app.py"]
+    assert runner.scripts() == [
+        "bootstrap.py",
+        "deploy_data.py",
+        "deploy_auth.py",
+        "deploy_harness.py",
+        "deploy_app.py",
+    ]
 
 
 def test_each_step_runs_with_the_same_python_so_the_projects_dependencies_are_the_same(tmp_path):
@@ -84,7 +90,7 @@ def test_each_step_runs_with_the_same_python_so_the_projects_dependencies_are_th
 
 def test_only_the_app_step_gets_the_environment(tmp_path):
     _, runner = go(tmp_path)
-    assert runner.commands[-1][2:] == ["--env", "dev"]
+    assert runner.commands[-1][2:] == ["--env", "staging"]
     assert all(len(cmd) == 2 for cmd in runner.commands[:-1])
 
 
@@ -100,14 +106,14 @@ def test_a_failing_step_stops_everything_after_it_and_says_which_one_and_how_to_
     assert code == 1
     assert runner.scripts() == ["bootstrap.py", "deploy_data.py", "deploy_auth.py"]  # nothing after the failure
     assert "deploy_auth.py" in err and "exit 3" in err
-    assert "deploy.py --env dev" in err  # run it again: the steps that finished change nothing
+    assert "deploy.py --env staging" in err  # run it again: the steps that finished change nothing
 
 
 def test_an_unknown_environment_stops_before_any_step(tmp_path, capsys):
     c = config.load(write(tmp_path, VALID))
     runner = Runner()
     assert deploy.main(["--env", "qa"], cfg=c, session=Session(), runner=runner) == 1
-    assert runner.commands == [] and "valid: dev" in capsys.readouterr().err
+    assert runner.commands == [] and "valid: staging" in capsys.readouterr().err
 
 
 def test_it_ends_with_the_public_url_and_how_to_create_a_user(tmp_path, capsys):

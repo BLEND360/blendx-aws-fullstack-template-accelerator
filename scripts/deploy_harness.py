@@ -94,9 +94,10 @@ def main(argv: list[str] | None = None) -> int:
         help="apply this checkout's harness settings to this project's own harness. Other projects that reuse it "
              "start using the new version too, so the changes are shown and must be confirmed.",
     )
+    parser.add_argument("--env", required=True, help="the environment to act on: staging or production")
     args = parser.parse_args(argv)
 
-    c = load_config()
+    c = load_config(args.env)
     session = boto3.Session(region_name=c.aws_region)
     own = stack_harness(c, session) if c.deploys_starter_harness else None
 

@@ -72,5 +72,9 @@ test("an API base URL anywhere in the repository is flagged, lock files and spec
   put("frontend/web/package-lock.json", `"${BASE_URL}"\n`);
   put(".kiro/specs/s/requirements.md", `${BASE_URL}\n`);
   put("frontend/web/scripts/boundaries.mjs", `${BASE_URL}\n`);
-  expect(scan(root).map((v) => v.file).sort()).toEqual(["backend/api/app/x.py", "frontend/web/.env"]);
+  expect(
+    scan(root)
+      .map((v) => v.file)
+      .sort(),
+  ).toEqual(["backend/api/app/x.py", "frontend/web/.env"]);
 });
